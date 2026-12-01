@@ -25,7 +25,7 @@ y abrir http://localhost:8731
 
 ## Secciones
 
-- **Intro**: línea de luz, partículas y aparición del halcón, con «Pulsa para empezar» y «Saltar». La apertura es silenciosa.
+- **Intro**: «Pulsa para empezar» activa el anillo verde que gira y revela el panel en silencio.
 - **Operaciones**: P/L y múltiplo R se calculan solos (entrada, salida, stop, tamaño, valor por punto, comisiones). Emoción antes/después y «respeté el plan». Exportar CSV, copia JSON y restaurar.
 - **Análisis**: P/L, profit factor, expectativa, drawdown, rachas, curva de capital, por día/hora/setup/activo, P/L medio según emoción al entrar, coste de saltarse el plan y calendario mensual.
 - **Emociones**: check-in con 12 emociones, intensidad, momento y disparadores; recomienda un juego. Si la emoción es negativa e intensa (≥6) lleva directo a la Zona Zen.

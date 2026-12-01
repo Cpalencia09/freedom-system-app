@@ -119,10 +119,10 @@ function boot() {
     setTimeout(() => overlay.remove(), reduce ? 0 : 420);
   }
 
-  function enter(skip = false) {
+  function enter() {
     if (started) return;
     started = true;
-    if (skip || reduce) { leave(); return; }
+    if (reduce) { leave(); return; }
     overlay.classList.add('portal-opening');
     document.body.classList.add('boot-revealing');
     overlay.addEventListener('animationend', event => {
@@ -133,10 +133,7 @@ function boot() {
 
   $('#app').inert = true;
   $('#boot-press').addEventListener('click', () => enter(), options);
-  $('#boot-skip').addEventListener('click', () => enter(true), options);
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && started) { leave(); return; }
-    if (event.key === 'Escape') { enter(true); return; }
     if (event.target.closest?.('button')) return;
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); enter(); }
   }, options);
