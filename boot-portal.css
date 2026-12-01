@@ -1,0 +1,21 @@
+/* Variante de apertura en azul; el resto del Hub conserva su paleta. */
+#boot{background:radial-gradient(ellipse at 50% 49%,#102d56 0,#081628 39%,#03070f 74%);transition:opacity .48s ease,transform .48s ease}
+#boot.leave{transform:scale(1.018);filter:none}
+#boot::after{background:radial-gradient(circle,#b9e5ff4d 0,transparent 57%);transition:opacity .22s ease}
+.boot-seam{background:linear-gradient(90deg,transparent,#439dff,#e5f4ff,#439dff,transparent);box-shadow:0 0 20px #4c9bff95;animation:portal-sweep 1.25s ease-out both}
+.boot-halo{background:radial-gradient(circle,#408cff54,#1f58c129 46%,transparent 68%);animation:halo 1.25s ease .18s both}
+.boot-logo{width:clamp(88px,26vmin,175px);animation:portal-reveal .96s cubic-bezier(.16,.72,.27,1) .22s both;mask:none;-webkit-mask:none}
+.boot-logo img{filter:drop-shadow(0 0 17px #69b3ff58)}
+.boot-shine{display:none}
+.boot-name{font-size:clamp(36px,8vmin,78px);letter-spacing:.16em;padding-left:.16em;color:#edf6ff;animation:portal-reveal .65s ease .67s both}
+.boot-name .g{color:#a4d1ff;text-shadow:0 0 23px #448fff80}
+.boot-sub{color:#a4b9d5;animation:fade .55s ease .93s both}
+.boot-press{color:#d5e7fc;letter-spacing:.22em;animation:fade .42s ease 1.13s both}
+.boot-press>span:last-child{animation:none}
+.boot-btn{width:56px;height:56px;border-color:#6ab3ff9e;background:radial-gradient(circle,#1f4170,#0d1b32);box-shadow:0 0 18px #4488ff38;animation:none}
+.boot-btn img{width:34px}.boot-press:hover .boot-btn{border-color:#b2dbff}
+#boot.pressed .boot-btn{background:#244568;box-shadow:0 0 24px #6bb8ff63}
+.boot-skip{color:#9cb5d2}
+@keyframes portal-sweep{0%{opacity:0;width:5vw}25%{opacity:.85;width:78vw}100%{opacity:0;width:115vw}}
+@keyframes portal-reveal{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#boot,#boot *{animation:none!important;transition:none!important}#boot::after,.boot-seam,.boot-halo{display:none}.boot-logo,.boot-name,.boot-sub,.boot-press{opacity:1}}

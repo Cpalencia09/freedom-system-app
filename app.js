@@ -108,8 +108,8 @@ function boot() {
   let W, H, DPR, parts = [], t0 = performance.now(), raf, done = false;
   function size() { DPR = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }
   size(); addEventListener('resize', size);
-  const COLS = ['#00ff41', '#7dffa0', '#3d8bff', '#d9ffe2'];
-  for (let i = 0; i < 260; i++) {
+  const COLS = ['#327edc', '#6abaff', '#9ad8ff', '#e4f3ff'];
+  for (let i = 0; i < 100; i++) {
     const a = Math.random() * Math.PI * 2, r = .55 + Math.random() * .7;
     parts.push({ a, r, sp: (.15 + Math.random() * .5) * (Math.random() < .5 ? 1 : -1), s: .6 + Math.random() * 2.2, c: COLS[i % 4], tw: Math.random() * 6 });
   }
@@ -130,9 +130,9 @@ function boot() {
       cx.fillStyle = p.c; cx.beginPath(); cx.arc(x, y, p.s * DPR, 0, 7); cx.fill();
     }
     // destello central cuando el polvo llega
-    if (t > 1.7 && t < 3.2) {
-      const k = 1 - Math.abs((t - 2.2) / .9); const g = cx.createRadialGradient(cxp, cyp, 0, cxp, cyp, m * .5);
-      g.addColorStop(0, `rgba(200,255,215,${.35 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    if (t > .5 && t < 2) {
+      const k = Math.sin((t - .5) / 1.5 * Math.PI); const g = cx.createRadialGradient(cxp, cyp, 0, cxp, cyp, m * .5);
+      g.addColorStop(0, `rgba(126,200,255,${.14 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
       cx.globalAlpha = 1; cx.fillStyle = g; cx.fillRect(0, 0, W, H);
     }
     cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
@@ -141,15 +141,16 @@ function boot() {
   if (!reduce) raf = requestAnimationFrame(frame);
   function enter(fast) {
     if (done) return; done = true;
+    removeEventListener('resize', size);
     if (!fast) { el.classList.add('pressed'); }
     setTimeout(() => {
       el.classList.add('leave'); document.body.classList.remove('booting'); $('#app').classList.add('enter');
-      setTimeout(() => { cancelAnimationFrame(raf); el.remove(); }, 950);
-    }, fast ? 0 : 650);
+      setTimeout(() => { cancelAnimationFrame(raf); el.remove(); }, 500);
+    }, fast || reduce ? 0 : 120);
   }
   $('#boot-press').addEventListener('click', () => enter(false));
   $('#boot-skip').addEventListener('click', () => enter(true));
-  el.addEventListener('click', e => { if (e.target === el || e.target === cv) { if (performance.now() - t0 > 3500) enter(false); } });
+  el.addEventListener('click', e => { if (e.target === el || e.target === cv) { if (performance.now() - t0 > 1500) enter(false); } });
   addEventListener('keydown', function k(e) {
     if (done) return removeEventListener('keydown', k);
     if (['Enter', ' '].includes(e.key)) { e.preventDefault(); enter(false); }
