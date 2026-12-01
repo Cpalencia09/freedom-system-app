@@ -1,5 +1,7 @@
 /* La luz se concentra, traza un anillo y deja un campo de partículas. */
 @property --ring-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+@property --iris-radius{syntax:'<length>';initial-value:0px;inherits:true}
+@property --edge-turn{syntax:'<angle>';initial-value:0deg;inherits:true}
 #boot{background:#020b05;transition:opacity .4s ease}
 #boot.leave{transform:none;filter:none}
 #boot::after,.boot-halo,.boot-shine{display:none}
@@ -35,3 +37,17 @@
 @keyframes fs-ring-life{0%,9%{opacity:0;transform:scale(.18) rotate(-16deg)}29%{opacity:.95}46%,67%{opacity:1;transform:scale(1) rotate(0)}100%{opacity:0;transform:scale(1.1)}}
 @keyframes fs-stars{0%,24%{opacity:0;transform:scale(.35)}53%,74%{opacity:.9;transform:scale(.99)}100%{opacity:0;transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){#boot,#boot *{animation:none!important;transition:none!important}.boot-logo,.boot-name,.boot-sub,.boot-press{opacity:1}}
+
+/* The edge and the opening share the same radius so the panel stays beneath the ring. */
+body.booting.boot-revealing .app{opacity:1;transition:none}
+#boot.portal-opening{background:transparent;animation:fs-open-iris .98s cubic-bezier(.46,.03,.34,1) 1.16s both}
+.portal-opening .portal-cloud{inset:0;opacity:1;animation:none;
+  mask-image:radial-gradient(circle,transparent calc(var(--iris-radius) - 1px),#000 calc(var(--iris-radius) + 1px))}
+.portal-edge{position:absolute;inset:0;pointer-events:none;opacity:0;display:none}
+.portal-opening .portal-edge{display:block;animation:fs-edge-fade .98s ease 1.16s both;
+  background:conic-gradient(from var(--edge-turn),#d6ffe0,#31fd6c70 75deg,#84ffabd0 144deg,#20d35766 256deg,#d6ffe0);
+  mask-image:radial-gradient(circle,transparent calc(var(--iris-radius) - 4px),#000 calc(var(--iris-radius) - 1px),#000 calc(var(--iris-radius) + 1px),transparent calc(var(--iris-radius) + 6px))}
+.portal-opening .portal-ring{animation:fs-ring-life 1.39s ease both}
+.portal-opening .portal-stars{animation:fs-stars 1.36s ease both}
+@keyframes fs-open-iris{0%{--iris-radius:0px;--edge-turn:0deg}22%{--iris-radius:clamp(60px,18vmin,160px)}100%{--iris-radius:76vmax;--edge-turn:300deg}}
+@keyframes fs-edge-fade{0%{opacity:0}21%,68%{opacity:1}100%{opacity:0}}

@@ -112,8 +112,10 @@ function boot() {
   function leave() {
     controller.abort();
     overlay.classList.add('leave');
-    document.body.classList.remove('booting');
-    if (!reduce) $('#app').classList.add('enter');
+    document.body.classList.remove('booting', 'boot-revealing');
+    $('#app').inert = false;
+    if (!reduce && !overlay.classList.contains('portal-opening')) $('#app').classList.add('enter');
+    if (overlay.contains(document.activeElement)) $('#view').focus({ preventScroll: true });
     setTimeout(() => overlay.remove(), reduce ? 0 : 420);
   }
 
@@ -122,13 +124,14 @@ function boot() {
     started = true;
     if (skip || reduce) { leave(); return; }
     overlay.classList.add('portal-opening');
-    const ring = overlay.querySelector('.portal-ring');
-    ring.addEventListener('animationend', event => {
-      if (event.animationName === 'fs-ring-life') leave();
+    document.body.classList.add('boot-revealing');
+    overlay.addEventListener('animationend', event => {
+      if (event.target === overlay && event.animationName === 'fs-open-iris') leave();
     }, options);
-    setTimeout(() => { if (!controller.signal.aborted) leave(); }, 2300);
+    setTimeout(() => { if (!controller.signal.aborted) leave(); }, 2650);
   }
 
+  $('#app').inert = true;
   $('#boot-press').addEventListener('click', () => enter(), options);
   $('#boot-skip').addEventListener('click', () => enter(true), options);
   window.addEventListener('keydown', event => {
