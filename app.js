@@ -103,9 +103,58 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal
 window.toast = toast;
 
 function boot() {
-  const overlay = $('#boot');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { overlay.remove(); return; }
-  overlay.addEventListener('animationend', event => { if (event.target === overlay) overlay.remove(); });
+  const el = $('#boot'), cv = $('#boot-canvas'), cx = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W, H, DPR, parts = [], t0 = performance.now(), raf, done = false;
+  function size() { DPR = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }
+  size(); addEventListener('resize', size);
+  const COLS = ['#00ff41', '#7dffa0', '#3d8bff', '#d9ffe2'];
+  for (let i = 0; i < 260; i++) {
+    const a = Math.random() * Math.PI * 2, r = .55 + Math.random() * .7;
+    parts.push({ a, r, sp: (.15 + Math.random() * .5) * (Math.random() < .5 ? 1 : -1), s: .6 + Math.random() * 2.2, c: COLS[i % 4], tw: Math.random() * 6 });
+  }
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    cx.clearRect(0, 0, W, H);
+    const m = Math.min(W, H), cxp = W / 2, cyp = H * .44;
+    // fase 1 (0.8-2.3 s): el polvo gira y converge; después orbita lento alrededor del logo
+    const conv = Math.min(1, Math.max(0, (t - .8) / 1.5)), ease = 1 - Math.pow(1 - conv, 3);
+    const alpha = Math.min(1, Math.max(0, (t - .6) / .6));
+    cx.globalCompositeOperation = 'lighter';
+    for (const p of parts) {
+      p.a += p.sp * .006 * (1 + (1 - ease) * 3);
+      const rr = (p.r * (1 - ease) + (.2 + p.r * .28) * ease) * m;
+      const x = cxp + Math.cos(p.a) * rr, y = cyp + Math.sin(p.a) * rr * .62;
+      const tw = .55 + .45 * Math.sin(t * 2 + p.tw);
+      cx.globalAlpha = alpha * tw * (ease > .98 ? .55 : .9);
+      cx.fillStyle = p.c; cx.beginPath(); cx.arc(x, y, p.s * DPR, 0, 7); cx.fill();
+    }
+    // destello central cuando el polvo llega
+    if (t > 1.7 && t < 3.2) {
+      const k = 1 - Math.abs((t - 2.2) / .9); const g = cx.createRadialGradient(cxp, cyp, 0, cxp, cyp, m * .5);
+      g.addColorStop(0, `rgba(200,255,215,${.35 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      cx.globalAlpha = 1; cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    }
+    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
+    if (!done) raf = requestAnimationFrame(frame);
+  }
+  if (!reduce) raf = requestAnimationFrame(frame);
+  function enter(fast) {
+    if (done) return; done = true;
+    if (!fast) { el.classList.add('pressed'); }
+    setTimeout(() => {
+      el.classList.add('leave'); document.body.classList.remove('booting'); $('#app').classList.add('enter');
+      setTimeout(() => { cancelAnimationFrame(raf); el.remove(); }, 950);
+    }, fast ? 0 : 650);
+  }
+  $('#boot-press').addEventListener('click', () => enter(false));
+  $('#boot-skip').addEventListener('click', () => enter(true));
+  el.addEventListener('click', e => { if (e.target === el || e.target === cv) { if (performance.now() - t0 > 3500) enter(false); } });
+  addEventListener('keydown', function k(e) {
+    if (done) return removeEventListener('keydown', k);
+    if (['Enter', ' '].includes(e.key)) { e.preventDefault(); enter(false); }
+    if (e.key === 'Escape') enter(true);
+  });
 }
 
 /* =====================================================================

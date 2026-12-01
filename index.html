@@ -12,15 +12,28 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
-<body>
-<div id="boot" aria-hidden="true">
+<body class="booting">
+
+<!-- ============ ARRANQUE (inspirado en el encendido de una consola portátil) ============ -->
+<div id="boot" role="dialog" aria-label="Inicio de Freedom System">
+  <canvas id="boot-canvas" aria-hidden="true"></canvas>
+  <div class="boot-seam" aria-hidden="true"></div>
   <div class="boot-core">
-    <div class="boot-logo"><img src="halcon.png" alt=""></div>
-    <div class="boot-name">FREEDOM <span>SYSTEM</span></div>
-    <p class="boot-sub">Trading Hub</p>
+    <div class="boot-halo" aria-hidden="true"></div>
+    <div class="boot-logo">
+      <img src="halcon.png" alt="Halcón de Freedom System">
+      <span class="boot-shine" aria-hidden="true"></span>
+    </div>
+    <h1 class="boot-name"><span>FREEDOM</span> <span class="g">SYSTEM</span></h1>
+    <p class="boot-sub">Trading Hub · Mente · Método</p>
   </div>
+  <button class="boot-press" id="boot-press" type="button">
+    <span class="boot-btn" aria-hidden="true"><img src="halcon.png" alt=""></span>
+    <span>Pulsa para empezar</span>
+  </button>
+  <button class="boot-skip" id="boot-skip" type="button">Saltar ›</button>
 </div>
 
 <!-- ============ APP ============ -->
@@ -57,6 +70,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="games.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
