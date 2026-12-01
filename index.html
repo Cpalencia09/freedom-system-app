@@ -7,31 +7,20 @@
 <title>Freedom System · Trading Hub</title>
 <meta name="description" content="Diario de operaciones, análisis de rendimiento, registro emocional y zona zen para la comunidad Freedom System.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="freedom-system-touch.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
-<body class="booting">
-
-<!-- ============ ARRANQUE (inspirado en el encendido de una consola portátil) ============ -->
-<div id="boot" role="dialog" aria-label="Inicio de Freedom System">
-  <canvas id="boot-canvas" aria-hidden="true"></canvas>
-  <div class="boot-seam" aria-hidden="true"></div>
+<body>
+<div id="boot" aria-hidden="true">
   <div class="boot-core">
-    <div class="boot-halo" aria-hidden="true"></div>
-    <div class="boot-logo">
-      <img src="halcon.png" alt="Halcón de Freedom System">
-      <span class="boot-shine" aria-hidden="true"></span>
-    </div>
-    <h1 class="boot-name"><span>FREEDOM</span> <span class="g">SYSTEM</span></h1>
-    <p class="boot-sub">Trading Hub · Mente · Método</p>
+    <div class="boot-logo"><img src="halcon.png" alt=""></div>
+    <div class="boot-name">FREEDOM <span>SYSTEM</span></div>
+    <p class="boot-sub">Trading Hub</p>
   </div>
-  <button class="boot-press" id="boot-press" type="button">
-    <span class="boot-btn" aria-hidden="true"><img src="halcon.png" alt=""></span>
-    <span>Pulsa para empezar</span>
-  </button>
-  <button class="boot-skip" id="boot-skip" type="button">Saltar ›</button>
 </div>
 
 <!-- ============ APP ============ -->
@@ -68,6 +57,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="games.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

@@ -69,11 +69,6 @@ const Sound = (() => {
     o.connect(g).connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + .05);
   }
   return {
-    boot() { if (!on()) return; ac().resume();
-      // pad largo y cuatro notas ascendentes (acorde propio, no la sintonía de ninguna consola)
-      [130.8, 196, 261.6].forEach(f => tone(f, 0, 3.2, { vol: .05, attack: .9 }));
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, .35 + i * .16, 1.6, { type: 'triangle', vol: .07 }));
-    },
     pop() { if (!on()) return; const c = ac(); c.resume();
       const len = .06, buf = c.createBuffer(1, c.sampleRate * len, c.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
@@ -107,64 +102,10 @@ document.addEventListener('click', e => { if (e.target.closest('[data-close]')) 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
 window.toast = toast;
 
-/* =====================================================================
-   ARRANQUE — encendido estilo consola portátil:
-   pantalla negra → línea de luz que se abre → polvo de luz que converge →
-   halcón con destello → nombre → «pulsa para empezar» → flash y entrada.
-   ===================================================================== */
 function boot() {
-  const el = $('#boot'), cv = $('#boot-canvas'), cx = cv.getContext('2d');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, DPR, parts = [], t0 = performance.now(), raf, done = false;
-  function size() { DPR = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }
-  size(); addEventListener('resize', size);
-  const COLS = ['#00ff41', '#7dffa0', '#3d8bff', '#d9ffe2'];
-  for (let i = 0; i < 260; i++) {
-    const a = Math.random() * Math.PI * 2, r = .55 + Math.random() * .7;
-    parts.push({ a, r, sp: (.15 + Math.random() * .5) * (Math.random() < .5 ? 1 : -1), s: .6 + Math.random() * 2.2, c: COLS[i % 4], tw: Math.random() * 6 });
-  }
-  function frame(now) {
-    const t = (now - t0) / 1000;
-    cx.clearRect(0, 0, W, H);
-    const m = Math.min(W, H), cxp = W / 2, cyp = H * .44;
-    // fase 1 (0.8-2.3 s): el polvo gira y converge; después orbita lento alrededor del logo
-    const conv = Math.min(1, Math.max(0, (t - .8) / 1.5)), ease = 1 - Math.pow(1 - conv, 3);
-    const alpha = Math.min(1, Math.max(0, (t - .6) / .6));
-    cx.globalCompositeOperation = 'lighter';
-    for (const p of parts) {
-      p.a += p.sp * .006 * (1 + (1 - ease) * 3);
-      const rr = (p.r * (1 - ease) + (.2 + p.r * .28) * ease) * m;
-      const x = cxp + Math.cos(p.a) * rr, y = cyp + Math.sin(p.a) * rr * .62;
-      const tw = .55 + .45 * Math.sin(t * 2 + p.tw);
-      cx.globalAlpha = alpha * tw * (ease > .98 ? .55 : .9);
-      cx.fillStyle = p.c; cx.beginPath(); cx.arc(x, y, p.s * DPR, 0, 7); cx.fill();
-    }
-    // destello central cuando el polvo llega
-    if (t > 1.7 && t < 3.2) {
-      const k = 1 - Math.abs((t - 2.2) / .9); const g = cx.createRadialGradient(cxp, cyp, 0, cxp, cyp, m * .5);
-      g.addColorStop(0, `rgba(200,255,215,${.35 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-      cx.globalAlpha = 1; cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-    }
-    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
-    if (!done) raf = requestAnimationFrame(frame);
-  }
-  if (!reduce) raf = requestAnimationFrame(frame);
-  function enter(fast) {
-    if (done) return; done = true;
-    if (!fast) { Sound.boot(); el.classList.add('pressed'); }
-    setTimeout(() => {
-      el.classList.add('leave'); document.body.classList.remove('booting'); $('#app').classList.add('enter');
-      setTimeout(() => { cancelAnimationFrame(raf); el.remove(); }, 950);
-    }, fast ? 0 : 650);
-  }
-  $('#boot-press').addEventListener('click', () => enter(false));
-  $('#boot-skip').addEventListener('click', () => enter(true));
-  el.addEventListener('click', e => { if (e.target === el || e.target === cv) { if (performance.now() - t0 > 3500) enter(false); } });
-  addEventListener('keydown', function k(e) {
-    if (done) return removeEventListener('keydown', k);
-    if (['Enter', ' '].includes(e.key)) { e.preventDefault(); enter(false); }
-    if (e.key === 'Escape') enter(true);
-  });
+  const overlay = $('#boot');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { overlay.remove(); return; }
+  overlay.addEventListener('animationend', event => { if (event.target === overlay) overlay.remove(); });
 }
 
 /* =====================================================================
@@ -353,7 +294,7 @@ function inicio() {
     <div class="card span2"><div class="h2">Curva de capital <small>todas las operaciones</small></div><div style="margin-top:14px">${lineChart(s.curve, { labels: list.length ? [list[0].date, list[list.length - 1].date] : [] })}</div></div>
     <div class="card"><div class="h2">Lo que dicen tus datos</div><div style="margin-top:8px">${insights(list).map(i => `<div class="insight"><span class="ic">${i.ic}</span><p>${i.t}</p></div>`).join('')}</div></div>
   </section>
-  ${list.length ? '' : `<div class="card" style="margin-top:18px"><div class="empty"><b>¿Quieres verla funcionando?</b>Carga 60 operaciones y check-ins de ejemplo para explorar todas las secciones. Los puedes borrar cuando quieras.<div class="quick" style="justify-content:center;margin-top:16px"><button class="btn" data-act="demo">Cargar datos de ejemplo</button></div></div></div>`}`;
+  `;
 }
 function kpiCard(l, v, s, c = '', spark) {
   return `<div class="card kpi"><label>${l}</label><span class="v ${c}">${v}</span><span class="s">${s}</span>${spark ? sparkline(spark, c === 'neg' ? '#ff2442' : '#00ff41') : ''}</div>`;
@@ -448,8 +389,8 @@ function operaciones() {
       <td>${t.plan ? '<span class="pos">✔</span>' : '<span class="neg">✘</span>'}</td>
       <td class="mono ${cls(t.pnl)}" style="text-align:right;font-weight:600">${money(t.pnl)}</td>
       <td><button class="icon-btn" data-del="${t.id}" aria-label="Borrar">🗑</button></td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="empty"><b>Sin operaciones</b>${store.d.trades.length ? 'Ningún resultado con ese filtro.' : 'Registra tu primera operación o carga datos de ejemplo.'}
-      <div class="quick" style="justify-content:center;margin-top:14px"><button class="btn" data-act="new-trade">＋ Registrar</button>${store.d.trades.length ? '' : '<button class="btn ghost" data-act="demo">Datos de ejemplo</button>'}</div></div>`}</div>`;
+    : `<div class="empty"><b>Sin operaciones</b>${store.d.trades.length ? 'Ningún resultado con ese filtro.' : 'Registra tu primera operación.'}
+      <div class="quick" style="justify-content:center;margin-top:14px"><button class="btn" data-act="new-trade">＋ Registrar</button></div></div>`}</div>`;
 }
 bind.operaciones = root => {
   const q = $('#q', root);
@@ -672,7 +613,6 @@ document.addEventListener('click', e => {
   if (act === 'new-trade') openTradeForm();
   if (act === 'checkin') openModal(`<p class="eyebrow">Check-in emocional</p><h2 class="h1" id="modal-title" style="font-size:44px">¿Cómo <em>estás</em>?</h2><div style="margin-top:14px" id="ck-m">${checkinForm(true)}</div>`,
     r => bindCheckin($('#ck-m', r), () => { closeModal(); rerender(); }));
-  if (act === 'demo') { seedDemo(); rerender(); toast('Datos de ejemplo cargados'); }
   if (act === 'export') exportCSV();
   if (act === 'backup') download(`freedom-system-copia-${todayISO()}.json`, JSON.stringify(store.d, null, 2), 'application/json');
 });
@@ -686,7 +626,7 @@ function syncSoundBtn() { const b = $('#btn-sound'); b.setAttribute('aria-presse
 $('#btn-sound').addEventListener('click', () => { store.d.settings.sound = !store.d.settings.sound; store.save(); syncSoundBtn(); });
 
 /* ---------------- Datos de ejemplo ---------------- */
-function seedDemo() {
+function legacyExamples(anchor) {
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const pick = a => a[Math.floor(rnd() * a.length)];
   const syms = [['NQ', 20, 18500], ['ES', 50, 5900], ['EURUSD', 100000, 1.08], ['BTC', 1, 96000], ['GC', 100, 2650]];
@@ -694,7 +634,7 @@ function seedDemo() {
   const goodE = ['calma', 'enfoque', 'confianza'], badE = ['fomo', 'ira', 'ansiedad', 'euforia', 'aburrimiento', 'miedo'];
   const out = [], emos = [];
   for (let d = 62; d >= 0; d--) {
-    const day = new Date(Date.now() - d * 864e5); if ([0, 6].includes(day.getDay())) continue;
+    const day = new Date(anchor - d * 864e5); if ([0, 6].includes(day.getDay())) continue;
     const n = 1 + Math.floor(rnd() * 3);
     for (let i = 0; i < n; i++) {
       const [sym, mult, px] = pick(syms), bad = rnd() < .32, emo = bad ? pick(badE) : pick(goodE), plan = bad ? rnd() < .35 : rnd() < .92;
@@ -712,10 +652,35 @@ function seedDemo() {
       if (i === 0) emos.push({ id: uid(), ts: new Date(`${date}T${String(hh - 1).padStart(2, '0')}:30`).getTime(), emo, int: bad ? 6 + Math.floor(rnd() * 4) : 3 + Math.floor(rnd() * 4), ctx: 'antes', trig: bad ? [pick(TRIGGERS)] : [], note: '' });
     }
   }
-  store.d.trades.push(...out); store.d.emotions.push(...emos); store.save();
+  return { trades: out, emotions: emos };
+}
+
+function removeLegacyExamples() {
+  const data = store.d;
+  if (data.legacyExamplesRemoved) return;
+  const signature = row => JSON.stringify(Object.keys(row).filter(key => key !== 'id').sort().map(key => [key, row[key]]));
+  const candidates = new Set(data.trades.filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.date)).map(row => row.date));
+  const trades = new Set(data.trades.map(signature));
+  const demoTrades = new Set(), demoEmotions = new Set();
+  for (const date of candidates) {
+    const anchor = new Date(date + 'T12:00:00');
+    const offsets = anchor.getDay() === 5 ? [0, 1, 2] : [0];
+    for (const offset of offsets) {
+      const batch = legacyExamples(+anchor + offset * 864e5);
+      const keys = batch.trades.map(signature);
+      if (keys.filter(key => trades.has(key)).length < 3) continue;
+      keys.forEach(key => demoTrades.add(key));
+      batch.emotions.forEach(row => demoEmotions.add(signature(row)));
+    }
+  }
+  data.trades = data.trades.filter(row => !demoTrades.has(signature(row)));
+  data.emotions = data.emotions.filter(row => !demoEmotions.has(signature(row)));
+  data.legacyExamplesRemoved = true;
+  store.save();
 }
 
 /* ---------------- Inicio ---------------- */
+removeLegacyExamples();
 syncSoundBtn();
 route();
 boot();
