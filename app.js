@@ -103,59 +103,40 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal
 window.toast = toast;
 
 function boot() {
-  const el = $('#boot'), cv = $('#boot-canvas'), cx = cv.getContext('2d');
+  const overlay = $('#boot');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, DPR, parts = [], t0 = performance.now(), raf, done = false;
-  function size() { DPR = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }
-  size(); addEventListener('resize', size);
-  const COLS = ['#327edc', '#6abaff', '#9ad8ff', '#e4f3ff'];
-  for (let i = 0; i < 100; i++) {
-    const a = Math.random() * Math.PI * 2, r = .55 + Math.random() * .7;
-    parts.push({ a, r, sp: (.15 + Math.random() * .5) * (Math.random() < .5 ? 1 : -1), s: .6 + Math.random() * 2.2, c: COLS[i % 4], tw: Math.random() * 6 });
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  let started = false;
+
+  function leave() {
+    controller.abort();
+    overlay.classList.add('leave');
+    document.body.classList.remove('booting');
+    if (!reduce) $('#app').classList.add('enter');
+    setTimeout(() => overlay.remove(), reduce ? 0 : 420);
   }
-  function frame(now) {
-    const t = (now - t0) / 1000;
-    cx.clearRect(0, 0, W, H);
-    const m = Math.min(W, H), cxp = W / 2, cyp = H * .44;
-    // fase 1 (0.8-2.3 s): el polvo gira y converge; después orbita lento alrededor del logo
-    const conv = Math.min(1, Math.max(0, (t - .8) / 1.5)), ease = 1 - Math.pow(1 - conv, 3);
-    const alpha = Math.min(1, Math.max(0, (t - .6) / .6));
-    cx.globalCompositeOperation = 'lighter';
-    for (const p of parts) {
-      p.a += p.sp * .006 * (1 + (1 - ease) * 3);
-      const rr = (p.r * (1 - ease) + (.2 + p.r * .28) * ease) * m;
-      const x = cxp + Math.cos(p.a) * rr, y = cyp + Math.sin(p.a) * rr * .62;
-      const tw = .55 + .45 * Math.sin(t * 2 + p.tw);
-      cx.globalAlpha = alpha * tw * (ease > .98 ? .55 : .9);
-      cx.fillStyle = p.c; cx.beginPath(); cx.arc(x, y, p.s * DPR, 0, 7); cx.fill();
-    }
-    // destello central cuando el polvo llega
-    if (t > .5 && t < 2) {
-      const k = Math.sin((t - .5) / 1.5 * Math.PI); const g = cx.createRadialGradient(cxp, cyp, 0, cxp, cyp, m * .5);
-      g.addColorStop(0, `rgba(126,200,255,${.14 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-      cx.globalAlpha = 1; cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-    }
-    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
-    if (!done) raf = requestAnimationFrame(frame);
+
+  function enter(skip = false) {
+    if (started) return;
+    started = true;
+    if (skip || reduce) { leave(); return; }
+    overlay.classList.add('portal-opening');
+    const ring = overlay.querySelector('.portal-ring');
+    ring.addEventListener('animationend', event => {
+      if (event.animationName === 'fs-ring-life') leave();
+    }, options);
+    setTimeout(() => { if (!controller.signal.aborted) leave(); }, 2300);
   }
-  if (!reduce) raf = requestAnimationFrame(frame);
-  function enter(fast) {
-    if (done) return; done = true;
-    removeEventListener('resize', size);
-    if (!fast) { el.classList.add('pressed'); }
-    setTimeout(() => {
-      el.classList.add('leave'); document.body.classList.remove('booting'); $('#app').classList.add('enter');
-      setTimeout(() => { cancelAnimationFrame(raf); el.remove(); }, 500);
-    }, fast || reduce ? 0 : 120);
-  }
-  $('#boot-press').addEventListener('click', () => enter(false));
-  $('#boot-skip').addEventListener('click', () => enter(true));
-  el.addEventListener('click', e => { if (e.target === el || e.target === cv) { if (performance.now() - t0 > 1500) enter(false); } });
-  addEventListener('keydown', function k(e) {
-    if (done) return removeEventListener('keydown', k);
-    if (['Enter', ' '].includes(e.key)) { e.preventDefault(); enter(false); }
-    if (e.key === 'Escape') enter(true);
-  });
+
+  $('#boot-press').addEventListener('click', () => enter(), options);
+  $('#boot-skip').addEventListener('click', () => enter(true), options);
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && started) { leave(); return; }
+    if (event.key === 'Escape') { enter(true); return; }
+    if (event.target.closest?.('button')) return;
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); enter(); }
+  }, options);
 }
 
 /* =====================================================================

@@ -1,21 +1,37 @@
-/* Variante de apertura en azul; el resto del Hub conserva su paleta. */
-#boot{background:radial-gradient(ellipse at 50% 49%,#102d56 0,#081628 39%,#03070f 74%);transition:opacity .48s ease,transform .48s ease}
-#boot.leave{transform:scale(1.018);filter:none}
-#boot::after{background:radial-gradient(circle,#b9e5ff4d 0,transparent 57%);transition:opacity .22s ease}
-.boot-seam{background:linear-gradient(90deg,transparent,#439dff,#e5f4ff,#439dff,transparent);box-shadow:0 0 20px #4c9bff95;animation:portal-sweep 1.25s ease-out both}
-.boot-halo{background:radial-gradient(circle,#408cff54,#1f58c129 46%,transparent 68%);animation:halo 1.25s ease .18s both}
-.boot-logo{width:clamp(88px,26vmin,175px);animation:portal-reveal .96s cubic-bezier(.16,.72,.27,1) .22s both;mask:none;-webkit-mask:none}
-.boot-logo img{filter:drop-shadow(0 0 17px #69b3ff58)}
-.boot-shine{display:none}
-.boot-name{font-size:clamp(36px,8vmin,78px);letter-spacing:.16em;padding-left:.16em;color:#edf6ff;animation:portal-reveal .65s ease .67s both}
-.boot-name .g{color:#a4d1ff;text-shadow:0 0 23px #448fff80}
-.boot-sub{color:#a4b9d5;animation:fade .55s ease .93s both}
-.boot-press{color:#d5e7fc;letter-spacing:.22em;animation:fade .42s ease 1.13s both}
+/* La luz se concentra, traza un anillo y deja un campo de partículas. */
+@property --ring-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+#boot{background:#020b05;transition:opacity .4s ease}
+#boot.leave{transform:none;filter:none}
+#boot::after,.boot-halo,.boot-shine{display:none}
+.portal-cloud{position:absolute;inset:-12%;pointer-events:none;background:radial-gradient(ellipse at 49% 49%,#0b7933 0,#074020 24%,#031a0c 52%,#020b05 72%);opacity:.88}
+.portal-cloud::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 35% 45%,#37ed6433,transparent 44%),radial-gradient(ellipse at 69% 65%,#1da75035,transparent 50%);filter:blur(24px)}
+.boot-core{transition:opacity .3s ease,transform .35s ease}
+.boot-logo{width:clamp(76px,17vmin,116px);opacity:1;mask:none;-webkit-mask:none;animation:fs-ready .6s ease both}
+.boot-logo img{filter:drop-shadow(0 0 14px #6bff8d68)}
+.boot-name{font-size:clamp(33px,6vmin,62px);letter-spacing:.17em;padding-left:.17em;animation:fs-ready .6s ease .13s both}
+.boot-name .g{color:#81ff9d;text-shadow:0 0 16px #1dee424f}
+.boot-sub{animation:fs-ready .6s ease .2s both}
+.boot-press{letter-spacing:.2em;animation:fade .32s ease .42s both}
 .boot-press>span:last-child{animation:none}
-.boot-btn{width:56px;height:56px;border-color:#6ab3ff9e;background:radial-gradient(circle,#1f4170,#0d1b32);box-shadow:0 0 18px #4488ff38;animation:none}
-.boot-btn img{width:34px}.boot-press:hover .boot-btn{border-color:#b2dbff}
-#boot.pressed .boot-btn{background:#244568;box-shadow:0 0 24px #6bb8ff63}
-.boot-skip{color:#9cb5d2}
-@keyframes portal-sweep{0%{opacity:0;width:5vw}25%{opacity:.85;width:78vw}100%{opacity:0;width:115vw}}
-@keyframes portal-reveal{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){#boot,#boot *{animation:none!important;transition:none!important}#boot::after,.boot-seam,.boot-halo{display:none}.boot-logo,.boot-name,.boot-sub,.boot-press{opacity:1}}
+.boot-btn{width:51px;height:51px;animation:none;box-shadow:0 0 18px #00ff412d}
+.boot-btn img{width:30px}
+.portal-orb{position:absolute;left:50%;top:50%;width:clamp(120px,36vmin,320px);aspect-ratio:1;translate:-50% -50%;pointer-events:none;opacity:0}
+.portal-opening .portal-orb{opacity:1}
+.portal-opening .boot-core{opacity:0;transform:scale(.97)}
+.portal-opening .boot-press{visibility:hidden}
+.portal-opening .portal-cloud{animation:fs-cloud-shift 1.95s ease both}
+.portal-ring,.portal-stars{position:absolute;inset:0;border-radius:50%}
+.portal-ring{opacity:0;box-shadow:0 0 20px #00fa46a6,inset 0 0 19px #76ff985e}
+.portal-ring::before{content:"";position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(from -135deg,#e8ffeb 0deg,#7cff9e var(--ring-angle),transparent var(--ring-angle));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
+.portal-opening .portal-ring{animation:fs-ring-life 1.95s ease both}
+.portal-opening .portal-ring::before{animation:fs-ring-trace .66s cubic-bezier(.24,.67,.22,1) .19s both}
+.portal-stars{opacity:0;overflow:hidden;background:radial-gradient(circle,#063618,#010c07 73%);border:1px solid #4af3793b}
+.portal-stars::before,.portal-stars::after{content:"";position:absolute;inset:-15%;background-image:radial-gradient(circle at 20% 33%,#adffc5 0 1px,transparent 1.8px),radial-gradient(circle at 67% 73%,#40ff7b 0 1px,transparent 1.65px),radial-gradient(circle at 45% 54%,#e1ffec 0 .6px,transparent 1.6px);background-size:31px 43px,47px 36px,53px 47px}
+.portal-stars::after{transform:rotate(31deg) scale(1.2);opacity:.43}
+.portal-opening .portal-stars{animation:fs-stars 1.95s ease both}
+@keyframes fs-ready{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes fs-cloud-shift{0%,100%{opacity:.8;transform:scale(1)}19%{opacity:.42;transform:scale(.97)}54%{opacity:1;transform:scale(1.12)}}
+@keyframes fs-ring-trace{from{--ring-angle:0deg}to{--ring-angle:360deg}}
+@keyframes fs-ring-life{0%,9%{opacity:0;transform:scale(.18) rotate(-16deg)}29%{opacity:.95}46%,67%{opacity:1;transform:scale(1) rotate(0)}100%{opacity:0;transform:scale(1.1)}}
+@keyframes fs-stars{0%,24%{opacity:0;transform:scale(.35)}53%,74%{opacity:.9;transform:scale(.99)}100%{opacity:0;transform:scale(1.08)}}
+@media(prefers-reduced-motion:reduce){#boot,#boot *{animation:none!important;transition:none!important}.boot-logo,.boot-name,.boot-sub,.boot-press{opacity:1}}
