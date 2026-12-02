@@ -1,0 +1,15 @@
+.gym-home{display:grid;gap:16px;max-width:1040px;margin-inline:auto}
+.gym-hero{position:relative;isolation:isolate;display:grid;align-items:center;overflow:hidden;min-height:290px;padding:clamp(22px,6vw,54px);background:radial-gradient(ellipse at 79% 44%,#28433b 0,transparent 56%),#1a2423}
+.gym-hero img{position:absolute;z-index:-1;right:6%;width:min(32%,260px);opacity:.62;pointer-events:none}
+.gym-hero .h1{margin:.13em 0;font-size:clamp(46px,8vw,92px)}
+.gym-hero p:not(.eyebrow){max-width:36ch;color:var(--tx2);margin:10px 0 20px}
+.gym-home-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:16px}
+.gym-home-card{min-width:0;display:grid;align-content:start;gap:12px}
+.gym-home-card p{color:var(--tx2)}
+.gym-section-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.gym-month{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;border-block:1px solid var(--line);padding:12px 0}
+.gym-month dt{font-size:.8rem;color:var(--tx2)}
+.gym-month dd{margin:3px 0 0;font:600 clamp(.85rem,2.1vw,1.25rem) var(--f-mono);overflow-wrap:anywhere}
+.gym-game-icon{font-size:2rem;line-height:1}
+.gym-suggested{padding:22px}
+@media(max-width:760px){.gym-home-grid{grid-template-columns:1fr}.gym-hero{min-height:245px}.gym-hero img{width:44%;right:3%;opacity:.32}}

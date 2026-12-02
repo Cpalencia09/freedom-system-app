@@ -285,47 +285,28 @@ function insights(list) {
   return out.slice(0, 4);
 }
 function inicio() {
-  const list = trades(), s = stats(list), td = todayISO();
-  const today = list.filter(t => t.date === td), sToday = stats(today);
-  const wk = list.filter(t => (Date.now() - new Date(t.date + 'T12:00')) / 864e5 < 7), sWk = stats(wk);
-  const h = new Date().getHours(), hi = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
-  const le = lastEmotion(), E = le && EMOTIONS[le.emo], cd = coolDown();
-  const tick = list.slice(-12).reverse();
-  return `
-  <div class="head"><div><p class="eyebrow">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-    <h1 class="h1">${hi}, <em>trader</em></h1><p class="lead">50% mente, 50% método. Registra, mide y respira antes de la siguiente.</p></div>
-    <div class="quick"><button class="btn" data-act="new-trade">＋ Nueva operación</button><button class="btn ghost" data-act="checkin">◐ ¿Cómo estás?</button></div></div>
-  ${tick.length ? `<div class="ticker" aria-hidden="true"><div>${[...tick, ...tick].map(t => `<span>${esc(t.symbol)} <span class="tag ${t.side}">${t.side === 'long' ? '▲' : '▼'}</span><b class="${cls(t.pnl)}">${money(t.pnl)}</b></span>`).join('')}</div></div>` : ''}
-  ${cd ? `<div class="reco" style="margin:0 0 18px"><span class="big">🛑</span><div style="flex:1"><b>Regla de enfriamiento activa.</b><p class="mut" style="color:var(--tx2)">${cd.why}. Antes de abrir otra posición, regálate 3 minutos.</p></div><a class="btn sm" href="#zen/${cd.game}">Ir a la pausa</a></div>` : ''}
-  <section class="hero">
-    <div class="card glow hero-card"><img class="bg-logo" src="halcon.png" alt="">
-      <div><p class="eyebrow">Resultado de hoy</p><div class="h1 ${cls(sToday.net)}" style="font-size:clamp(54px,7vw,92px)">${money(sToday.net)}</div>
-      <p class="lead">${today.length ? `${today.length} operación${today.length > 1 ? 'es' : ''} · ${sToday.wins} ganadora${sToday.wins === 1 ? '' : 's'}` : 'Aún no hay operaciones hoy.'}</p></div>
-      <div class="grid g3" style="margin-top:20px;position:relative">
-        <div class="kpi"><label>Esta semana</label><span class="v ${cls(sWk.net)}" style="font-size:22px">${money(sWk.net)}</span></div>
-        <div class="kpi"><label>Racha</label><span class="v" style="font-size:22px">${s.streak > 0 ? '🔥 ' + s.streak + ' G' : s.streak < 0 ? Math.abs(s.streak) + ' P' : '—'}</span></div>
-        <div class="kpi"><label>Disciplina</label><span class="v" style="font-size:22px">${pct(s.plan)}</span></div>
-      </div></div>
-    <div class="card hero-card" style="${E ? `--c:${E.c}` : ''}">
-      <p class="eyebrow">Tu estado</p>
-      ${E ? `<div class="mood-now"><div class="mood-orb" style="--c:${E.c}">${E.e}</div><div><div class="h2" style="font-size:26px">${E.n}</div>
-        <p class="mut">${le.int}/10 · ${new Date(le.ts).toLocaleString('es-ES', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</p></div></div>
-        <p style="color:var(--tx2);font-size:13.5px">${E.why}</p>
-        <div class="quick"><a class="btn sm" href="#zen/${E.game}">${GAMES[E.game].icon} ${GAMES[E.game].name}</a><button class="btn sm ghost" data-act="checkin">Actualizar</button></div>`
-      : `<div class="mood-now"><div class="mood-orb">◐</div><p class="lead">Registra cómo te sientes antes de operar. Es la mitad del sistema.</p></div><button class="btn" data-act="checkin">Hacer check-in</button>`}
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en', { timeZone: 'America/Caracas', year: 'numeric', month: '2-digit' }).formatToParts(now);
+  const part = type => parts.find(item => item.type === type).value;
+  const month = part('year') + '-' + part('month');
+  const result = stats(trades().filter(t => t.date.startsWith(month)));
+  const period = new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', month: 'long', year: 'numeric' }).format(now);
+  return `<div class="gym-home">
+    <section class="card gym-hero">
+      <img src="halcon.png" alt="" aria-hidden="true">
+      <div><p class="eyebrow">Freedom System</p><h1 class="h1">Gym del Trading</h1>
+      <p>Haz una pausa y elige un juego según cómo te sientes.</p>
+      <a class="btn" href="#zen/gimnasio">Entrar al gimnasio</a></div>
+    </section>
+    <div class="gym-home-grid">
+      <section class="card gym-home-card"><h2 class="h2">Asistencia a clases</h2><p>El registro de asistencia aún no está habilitado en esta versión.</p></section>
+      <section class="card gym-home-card">
+        <div class="gym-section-title"><h2 class="h2">Registro de operaciones</h2><span class="mut">${period}</span></div>
+        <dl class="gym-month"><div><dt>Ganancias</dt><dd class="pos">${money(result.gw)}</dd></div><div><dt>Pérdidas</dt><dd class="neg">${money(result.gl)}</dd></div><div><dt>Neto</dt><dd class="${cls(result.net)}">${money(result.net)}</dd></div></dl>
+        <div class="quick"><button class="btn" data-act="new-trade">Registrar operación</button><a class="btn ghost" href="#operaciones">Ver registro</a></div>
+      </section>
     </div>
-  </section>
-  <section class="grid g4" style="margin-bottom:18px">
-    ${kpiCard('P/L total', money(s.net), `${s.n} operaciones`, cls(s.net), s.curve)}
-    ${kpiCard('Tasa de acierto', pct(s.wr), `${s.wins} G · ${s.losses} P`)}
-    ${kpiCard('Profit factor', s.pf === Infinity ? '∞' : num(s.pf), 'bruto ganado / perdido', s.pf >= 1 ? 'pos' : s.pf < 1 ? 'neg' : '')}
-    ${kpiCard('Expectativa', money(s.exp), 'por operación', cls(s.exp))}
-  </section>
-  <section class="grid g3">
-    <div class="card span2"><div class="h2">Curva de capital <small>todas las operaciones</small></div><div style="margin-top:14px">${lineChart(s.curve, { labels: list.length ? [list[0].date, list[list.length - 1].date] : [] })}</div></div>
-    <div class="card"><div class="h2">Lo que dicen tus datos</div><div style="margin-top:8px">${insights(list).map(i => `<div class="insight"><span class="ic">${i.ic}</span><p>${i.t}</p></div>`).join('')}</div></div>
-  </section>
-  `;
+  </div>`;
 }
 function kpiCard(l, v, s, c = '', spark) {
   return `<div class="card kpi"><label>${l}</label><span class="v ${c}">${v}</span><span class="s">${s}</span>${spark ? sparkline(spark, c === 'neg' ? '#ff2442' : '#00ff41') : ''}</div>`;
@@ -598,8 +579,21 @@ bind.emociones = root => bindCheckin($('#ck-root', root), rerender);
 
 /* ---------------- ZONA ZEN ---------------- */
 let zenMood = null;
+function gymEntrance(mood) {
+  const emotion = Object.hasOwn(EMOTIONS, mood) ? EMOTIONS[mood] : null;
+  const related = emotion ? [...new Set([emotion.game, ...Object.keys(GAMES).filter(id => GAMES[id].for.includes(mood))])] : [];
+  return `<div class="head"><div><p class="eyebrow">Gym del Trading</p><h1 class="h1">${emotion ? 'Juegos sugeridos' : '¿Cómo te sientes?'}</h1><p class="lead">${emotion ? emotion.n : 'Elige la emoción que mejor describe este momento.'}</p></div>
+    <a class="btn ghost" href="${emotion ? '#zen/gimnasio' : '#inicio'}">${emotion ? 'Cambiar emoción' : 'Volver a Inicio'}</a></div>
+    ${emotion ? `<div class="games">${related.map(id => {
+      const game = GAMES[id];
+      return `<article class="card gym-home-card gym-suggested"><span class="gym-game-icon" aria-hidden="true">${game.icon}</span><h2 class="h2">${game.name}</h2>
+      <p>${id === emotion.game ? emotion.why : game.desc}</p><div><button type="button" class="btn" data-play="${id}">Jugar a ${game.name}</button></div></article>`;
+    }).join('')}</div><div class="quick"><a class="btn ghost" href="#zen">Ver todos los juegos</a></div>` :
+    `<div class="card"><div class="emo-grid">${Object.entries(EMOTIONS).map(([id, item]) => `<a class="emo" href="#zen/gimnasio/${id}"><span class="e" aria-hidden="true">${item.e}</span>${item.n}</a>`).join('')}</div></div>`}`;
+}
 function zen() {
   const sub = location.hash.split('/')[1];
+  if (sub === 'gimnasio') return gymEntrance(location.hash.split('/')[2]);
   if (sub && GAMES[sub]) setTimeout(() => launchGame(sub), 30);
   const reco = zenMood ? EMOTIONS[zenMood].game : null;
   return `<div class="head"><div><p class="eyebrow">Zona Zen</p><h1 class="h1">Baja <em>revoluciones</em></h1><p class="lead">Juegos cortos, sin presión y sin dinero en juego, pensados para soltar la tensión que deja el mercado. Dile cómo estás y te sugerimos uno.</p></div></div>
@@ -611,9 +605,9 @@ function zen() {
   <p class="science" style="margin-top:24px;max-width:80ch">Estos juegos son herramientas de regulación, no terapia. La idea es simple: cortar el impulso, bajar la activación y volver al gráfico con la cabeza fría. Si la ansiedad es frecuente o intensa, habla con un profesional.</p>`;
 }
 bind.zen = root => {
-  $('#zen-mood', root).addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { zenMood = zenMood === b.dataset.k ? null : b.dataset.k; rerender(); } });
+  $('#zen-mood', root)?.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { zenMood = zenMood === b.dataset.k ? null : b.dataset.k; rerender(); } });
   root.addEventListener('click', e => { const p = e.target.closest('[data-play]'); if (p) launchGame(p.dataset.play); });
-  root.addEventListener('keydown', e => { const p = e.target.closest('[data-play]'); if (p && e.key === 'Enter') launchGame(p.dataset.play); });
+  root.addEventListener('keydown', e => { const p = e.target.closest('[data-play]'); if (p?.getAttribute('role') === 'button' && e.key === 'Enter') launchGame(p.dataset.play); });
 };
 let activeGame = null;
 function launchGame(id) {
@@ -630,7 +624,7 @@ function launchGame(id) {
     cleanup(); st.remove(); document.body.style.overflow = ''; activeGame = null;
     const sec = Math.round((Date.now() - t0) / 1000);
     if (sec >= 20) { store.d.zen.push({ ts: Date.now(), game: id, sec }); store.save(); toast(`🌿 ${Math.max(1, Math.round(sec / 60))} min de pausa guardados`); }
-    if (location.hash.startsWith('#zen/')) history.replaceState(null, '', '#zen');
+    if (Object.hasOwn(GAMES, location.hash.split('/')[1]) && location.hash.startsWith('#zen/')) history.replaceState(null, '', '#zen');
   }
   $('#g-close', st).onclick = close;
   $('#g-sound', st).onclick = e => { store.d.settings.sound = !store.d.settings.sound; store.save(); e.target.setAttribute('aria-pressed', store.d.settings.sound); syncSoundBtn(); };
