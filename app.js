@@ -47,10 +47,11 @@ const store = (() => {
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { data = {}; }
   data.trades ||= []; data.emotions ||= []; data.zen ||= []; data.settings ||= { sound: true, name: '' };
+  if (!Array.isArray(data.attendance)) data.attendance = [];
   return {
     get d() { return data; },
     save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { toast('No se pudo guardar en este navegador'); } },
-    reset() { data = { trades: [], emotions: [], zen: [], settings: data.settings }; this.save(); },
+    reset() { data = { trades: [], emotions: [], zen: [], attendance: data.attendance, settings: data.settings }; this.save(); },
   };
 })();
 const trades = () => [...store.d.trades].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -242,11 +243,11 @@ function ringChart(v, label, color = '#00ff41') {
 /* =====================================================================
    VISTAS
    ===================================================================== */
-const views = { inicio, operaciones, analisis, emociones, zen };
+const views = { inicio, asistencia, operaciones, analisis, emociones, zen };
 let current = 'inicio';
 function route() {
   const v = (location.hash.slice(1) || 'inicio').split('/')[0];
-  current = views[v] ? v : 'inicio';
+  current = Object.hasOwn(views, v) ? v : 'inicio';
   $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.view === current));
   const main = $('#view'); main.innerHTML = views[current]();
   main.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', i));
@@ -299,7 +300,8 @@ function inicio() {
       <a class="btn" href="#zen/gimnasio">Entrar al gimnasio</a></div>
     </section>
     <div class="gym-home-grid">
-      <section class="card gym-home-card"><h2 class="h2">Asistencia a clases</h2><p>El registro de asistencia aún no está habilitado en esta versión.</p></section>
+      <section class="card gym-home-card"><h2 class="h2">Asistencia a clases</h2>
+        <p>${attendanceSummary()}</p><div><a class="btn ghost" href="#asistencia">Abrir asistencia</a></div></section>
       <section class="card gym-home-card">
         <div class="gym-section-title"><h2 class="h2">Registro de operaciones</h2><span class="mut">${period}</span></div>
         <dl class="gym-month"><div><dt>Ganancias</dt><dd class="pos">${money(result.gw)}</dd></div><div><dt>Pérdidas</dt><dd class="neg">${money(result.gl)}</dd></div><div><dt>Neto</dt><dd class="${cls(result.net)}">${money(result.net)}</dd></div></dl>
@@ -308,6 +310,82 @@ function inicio() {
     </div>
   </div>`;
 }
+
+const classTime = new Intl.DateTimeFormat('es-VE', {
+  timeZone: 'America/Caracas', dateStyle: 'medium', timeStyle: 'short',
+});
+function attendanceStatus(row, now) {
+  if (row.cancelled) return 'Cancelada';
+  if (row.marked) return 'Asistí';
+  if (now < row.start) return 'Programada';
+  return now < row.end ? 'Registro abierto' : 'Sin asistencia';
+}
+function attendanceSummary(now = Date.now()) {
+  const finished = store.d.attendance.filter(row => !row.cancelled && row.end <= now);
+  return finished.length
+    ? `${finished.filter(row => row.marked).length} de ${finished.length} clases realizadas con asistencia.`
+    : 'Todavía no hay clases realizadas en este dispositivo.';
+}
+function asistencia() {
+  const now = Date.now();
+  const classes = store.d.attendance.slice().sort((a, b) => b.start - a.start);
+  return `<div class="head"><div><p class="eyebrow">Gym del Trading</p><h1 class="h1">Asistencia a clases</h1>
+    <p class="lead">Registro de este navegador · Hora de Caracas</p></div><a class="btn ghost" href="#inicio">Volver a Inicio</a></div>
+    <div class="gym-home">
+      <section class="card gym-home-card"><h2 class="h2">Programar una clase</h2>
+        <form id="class-form" class="attendance-form">
+          <label class="f"><span>Nombre de la clase</span><input name="title" required maxlength="80"></label>
+          <label class="f"><span>Abre el registro</span><input type="datetime-local" name="start" required></label>
+          <label class="f"><span>Cierra el registro</span><input type="datetime-local" name="end" required></label>
+          <div><button class="btn">Agregar clase</button></div><p id="class-error" role="alert"></p>
+        </form>
+      </section>
+      <section class="card gym-home-card"><div class="gym-section-title"><h2 class="h2">Historial</h2><button type="button" class="btn sm ghost" id="refresh-attendance">Actualizar</button></div><p>${attendanceSummary(now)}</p>
+      ${classes.map(row => {
+        const status = attendanceStatus(row, now);
+        return `<article class="attendance-entry">
+          <div><h3>${esc(row.title)}</h3><p>${classTime.format(row.start)} – ${classTime.format(row.end)}</p>
+          <p>${status}${row.marked ? ' · ' + classTime.format(row.marked) : ''}</p></div>
+          <div class="quick">${status === 'Registro abierto' ? `<button class="btn sm" data-class-mark="${esc(row.id)}">Marcar asistencia</button>` : ''}
+          ${!row.marked && !row.cancelled && now < row.end ? `<button class="btn sm ghost" data-class-cancel="${esc(row.id)}">Cancelar clase</button>` : ''}</div>
+        </article>`;
+      }).join('') || '<p>Aún no has agregado clases.</p>'}</section>
+    </div>`;
+}
+bind.asistencia = root => {
+  $('#refresh-attendance', root).addEventListener('click', rerender);
+  $('#class-form', root).addEventListener('submit', event => {
+    event.preventDefault();
+    const fields = new FormData(event.target);
+    const title = fields.get('title').trim();
+    const start = Date.parse(fields.get('start') + ':00-04:00');
+    const end = Date.parse(fields.get('end') + ':00-04:00');
+    const error = $('#class-error', root);
+    if (!title || !Number.isFinite(start) || !Number.isFinite(end) || end <= start || end <= Date.now()) {
+      error.textContent = 'Escribe un nombre y un horario válido que aún no haya cerrado.';
+      return;
+    }
+    const list = store.d.attendance;
+    if (list.some(row => !row.cancelled && row.title === title && row.start === start && row.end === end)) {
+      error.textContent = 'Esa clase ya está registrada.';
+      return;
+    }
+    list.push({ id: uid(), title, start, end, marked: null, cancelled: false });
+    store.save(); rerender(); toast('Clase agregada');
+  });
+  root.addEventListener('click', event => {
+    const control = event.target.closest('[data-class-mark], [data-class-cancel]');
+    if (!control) return;
+    const row = store.d.attendance.find(item => item.id === (control.dataset.classMark ?? control.dataset.classCancel));
+    const now = Date.now();
+    if (!row || row.cancelled || row.marked || now >= row.end) { rerender(); return; }
+    if (control.dataset.classMark) {
+      if (now < row.start) { toast('La ventana de asistencia aún no ha abierto'); return; }
+      row.marked = now;
+    } else row.cancelled = true;
+    store.save(); rerender(); toast(row.marked ? 'Asistencia registrada' : 'Clase cancelada');
+  });
+};
 function kpiCard(l, v, s, c = '', spark) {
   return `<div class="card kpi"><label>${l}</label><span class="v ${c}">${v}</span><span class="s">${s}</span>${spark ? sparkline(spark, c === 'neg' ? '#ff2442' : '#00ff41') : ''}</div>`;
 }
@@ -416,7 +494,11 @@ bind.operaciones = root => {
   $('[data-act=restore]', root)?.addEventListener('change', e => {
     const file = e.target.files[0]; if (!file) return;
     file.text().then(txt => { const d = JSON.parse(txt); if (!Array.isArray(d.trades)) throw 0;
-      Object.assign(store.d, { trades: d.trades, emotions: d.emotions || [], zen: d.zen || [] }); store.save(); rerender(); toast('Copia restaurada'); })
+      Object.assign(store.d, { trades: d.trades, emotions: d.emotions || [], zen: d.zen || [] });
+      if (Array.isArray(d.attendance)) store.d.attendance = d.attendance.filter(row => row && typeof row.id === 'string' && typeof row.title === 'string' &&
+        Number.isFinite(row.start) && Number.isFinite(row.end) && row.end > row.start && Math.abs(row.start) <= 8.64e15 && Math.abs(row.end) <= 8.64e15 &&
+        (row.marked == null || (Number.isFinite(row.marked) && row.marked >= row.start && row.marked < row.end)));
+      store.save(); rerender(); toast('Copia restaurada'); })
       .catch(() => toast('Ese archivo no es una copia válida'));
   });
 };

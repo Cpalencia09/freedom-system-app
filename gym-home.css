@@ -12,4 +12,6 @@
 .gym-month dd{margin:3px 0 0;font:600 clamp(.85rem,2.1vw,1.25rem) var(--f-mono);overflow-wrap:anywhere}
 .gym-game-icon{font-size:2rem;line-height:1}
 .gym-suggested{padding:22px}
+.attendance-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.attendance-form .f{min-width:0}.attendance-form [role=alert]{grid-column:1/-1}.attendance-form [role=alert]:empty{display:none}.attendance-entry{padding-block:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+@media(max-width:760px){.attendance-form{grid-template-columns:1fr}}
 @media(max-width:760px){.gym-home-grid{grid-template-columns:1fr}.gym-hero{min-height:245px}.gym-hero img{width:44%;right:3%;opacity:.32}}
