@@ -37,7 +37,24 @@ const EMOTIONS = {
   aburrimiento:{ n: 'Aburrimiento', e: '🥱', c: '#8aa08a', v: 0,  game: 'flow',    why: 'El aburrimiento fabrica operaciones malas. Dale a la mente un reto en vez de al gráfico.' },
   cansancio:   { n: 'Cansancio',    e: '😴', c: '#5b7cff', v: -1, game: 'breath',  why: 'Con cansancio, la mejor operación suele ser ninguna. Respira y valora parar.' },
   duda:        { n: 'Duda',         e: '🤔', c: '#a3a3ff', v: 0,  game: 'gems',    why: 'Despeja con algo de lógica sencilla y vuelve a tu checklist.' },
+  estres:      { n: 'Estrés',       c: '#aaf5d3', v: -1, game: 'tones', why: 'Ordena seis tonos a tu ritmo durante una pausa sin reloj.' },
+  dispersion:  { n: 'Falta de enfoque', c: '#aaf5d3', v: 0, game: 'circuit', why: 'Concéntrate en una sola tarea: cerrar un recorrido.' },
 };
+const featuredMoods = ['ansiedad', 'estres', 'frustracion', 'ira', 'dispersion', 'euforia'];
+const signals = {
+  ansiedad:'<path d="M15 22v-4l2-2a7 7 0 1 0-12-6l-2 4 3 1v4h4v3"/><path d="M9 8c0-3 5-3 5 0 3-1 4 3 1 4-1 3-5 2-5 0-3 0-3-3-1-4z"/>',
+  estres:'<path d="M14 2 4 14h7l-1 8 10-12h-7l1-8Z"/>',
+  frustracion:'<circle cx="12" cy="12" r="9"/><path d="m7 8 3 2m7-2-3 2m-6 6q4-5 8 0"/>',
+  ira:'<path d="M4 10a8 8 0 0 1 14-4l2 3m0-5v5h-5M20 14a8 8 0 0 1-14 4l-2-3m0 5v-5h5"/>',
+  dispersion:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/>',
+  euforia:'<path d="m12 7 1.5 3.2 3.5.4-2.6 2.4.7 3.5-3.1-1.7-3.1 1.7.7-3.5L7 10.6l3.5-.4ZM12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
+};
+function moodSignal(id) {
+  const fallback = ['enfoque','duda'].includes(id) ? 'dispersion' : ['miedo','fomo'].includes(id) ? 'ansiedad' : null;
+  const shape = (Object.hasOwn(signals, id) ? signals[id] : signals[fallback]) || '<path d="M2 12h4l3-5 4 10 3-5h6"/>';
+  return `<svg class="mood-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+}
+const moodLabel = id => id === 'ira' ? 'Impulso de recuperar' : EMOTIONS[id]?.n || 'Sin indicar';
 const TRIGGERS = ['Pérdida reciente', 'Racha ganadora', 'Noticias / volatilidad', 'Fuera del plan', 'Poco sueño', 'Presión económica', 'Redes sociales', 'Distracciones'];
 const DEFAULT_SETUPS = ['Ruptura', 'Pullback', 'Reversión', 'Rango', 'Tendencia', 'Noticias'];
 
@@ -392,7 +409,7 @@ function kpiCard(l, v, s, c = '', spark) {
 
 /* ---------------- OPERACIONES ---------------- */
 let filter = { q: '', side: 'all' };
-function emoOptions(sel) { return `<option value="">—</option>` + Object.entries(EMOTIONS).map(([k, e]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${e.e} ${e.n}</option>`).join(''); }
+function emoOptions(sel) { return `<option value="">—</option>` + Object.keys(EMOTIONS).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${moodLabel(k)}</option>`).join(''); }
 function tradeForm(t = {}) {
   const setups = [...new Set([...DEFAULT_SETUPS, ...store.d.trades.map(x => x.setup).filter(Boolean)])];
   const symbols = [...new Set(store.d.trades.map(x => x.symbol))];
@@ -586,7 +603,7 @@ bind.analisis = root => {
 /* ---------------- EMOCIONES ---------------- */
 const ck = { emo: null, int: 5, ctx: 'antes', trig: [] };
 function checkinForm(compact) {
-  return `<div class="emo-grid" id="emo-grid">${Object.entries(EMOTIONS).map(([k, e]) => `<button type="button" class="emo ${ck.emo === k ? 'on' : ''}" data-emo="${k}" style="--c:${e.c}"><span class="e">${e.e}</span>${e.n}</button>`).join('')}</div>
+  return `<div class="emo-grid" id="emo-grid">${Object.keys(EMOTIONS).map(k => `<button type="button" class="emo ${ck.emo === k ? 'on' : ''}" data-emo="${k}" aria-pressed="${ck.emo === k}">${moodSignal(k)}${moodLabel(k)}</button>`).join('')}</div>
     <div class="grid ${compact ? '' : 'g2'}" style="margin-top:20px;gap:20px">
       <div><div class="h2" style="font-size:14px">Intensidad <small id="int-v">${ck.int}/10</small></div><input class="range" type="range" min="1" max="10" value="${ck.int}" id="int"><div class="scale"><span>leve</span><span>me domina</span></div></div>
       <div><div class="h2" style="font-size:14px">Momento</div><div class="seg" id="ctx" style="margin-top:8px">${['antes', 'durante', 'después', 'fuera'].map(c => `<button type="button" data-k="${c}" class="${ck.ctx === c ? 'on' : ''}">${c === 'fuera' ? 'Fuera del mercado' : c[0].toUpperCase() + c.slice(1)}</button>`).join('')}</div></div>
@@ -601,11 +618,11 @@ function bindCheckin(root, after) {
     const E = EMOTIONS[ck.emo]; const slot = $('#reco-slot', root);
     if (!E) return slot.innerHTML = '';
     const G = GAMES[E.game];
-    slot.innerHTML = `<div class="reco"><span class="big">${G.icon}</span><div style="flex:1"><b>Recomendado: ${G.name}</b><p style="font-size:13px;color:var(--tx2)">${E.why}</p></div></div>`;
+    slot.innerHTML = `<div class="reco">${moodSignal(ck.emo)}<div style="flex:1"><b>Recomendado: ${G.name}</b><p style="font-size:13px;color:var(--tx2)">${E.why}</p></div><a class="btn sm ghost" href="#zen/gimnasio/${ck.emo}" data-close>Ver juegos</a></div>`;
   };
   $('#emo-grid', root).addEventListener('click', e => {
     const b = e.target.closest('[data-emo]'); if (!b) return;
-    ck.emo = b.dataset.emo; $$('.emo', root).forEach(x => x.classList.toggle('on', x === b)); Sound.tick(520 + Object.keys(EMOTIONS).indexOf(ck.emo) * 30);
+    ck.emo = b.dataset.emo; $$('.emo', root).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); Sound.tick(520 + Object.keys(EMOTIONS).indexOf(ck.emo) * 30);
     const s = $('#ck-save', root); s.disabled = false; s.style.opacity = ''; paintReco();
   });
   $('#int', root).addEventListener('input', e => { ck.int = +e.target.value; $('#int-v', root).textContent = ck.int + '/10'; });
@@ -615,7 +632,7 @@ function bindCheckin(root, after) {
     if (!ck.emo) return;
     store.d.emotions.push({ id: uid(), ts: Date.now(), emo: ck.emo, int: ck.int, ctx: ck.ctx, trig: ck.trig, note: $('#ck-note', root).value.trim() });
     store.save(); const E = EMOTIONS[ck.emo]; Sound.chime(E.v > 0 ? 659.25 : 440);
-    toast(`${E.e} Check-in guardado`);
+    toast('Check-in guardado');
     const neg = E.v < 0 && ck.int >= 6, game = E.game;
     Object.assign(ck, { emo: null, int: 5, trig: [] });
     after?.();
@@ -647,12 +664,12 @@ function emociones() {
     </div>
   </section>
   <section class="grid g3">
-    <div class="card"><div class="h2">Más frecuentes <small>30 días</small></div><div style="margin-top:14px">${hbars(counts, { label: g => `${EMOTIONS[g.k]?.e} ${EMOTIONS[g.k]?.n}`, fmt: g => g.n + '×', color: g => EMOTIONS[g.k]?.c })}</div>
+    <div class="card"><div class="h2">Más frecuentes <small>30 días</small></div><div style="margin-top:14px">${hbars(counts, { label: g => moodLabel(g.k), fmt: g => g.n + '×', color: g => EMOTIONS[g.k]?.c })}</div>
       <div class="h2" style="margin-top:22px">Disparadores</div><div style="margin-top:12px">${trigs.length ? hbars(trigs.map(([k, n]) => ({ k, net: n })), { fmt: g => g.net + '×', color: () => 'var(--b)' }) : '<p class="mut">Marca disparadores en tus check-ins.</p>'}</div></div>
     <div class="card"><div class="h2">Cómo sales de las operaciones</div><p class="mut" style="font-size:12.5px;margin-top:4px">P/L acumulado según la emoción con que cerraste</p>
-      <div style="margin-top:14px">${hbars(emoAfter, { label: g => `${EMOTIONS[g.k]?.e} ${EMOTIONS[g.k]?.n}`, color: g => EMOTIONS[g.k]?.c })}</div></div>
+      <div style="margin-top:14px">${hbars(emoAfter, { label: g => moodLabel(g.k), color: g => EMOTIONS[g.k]?.c })}</div></div>
     <div class="card"><div class="h2">Historial</div><div class="feed" style="margin-top:14px">${em.length ? em.slice(0, 40).map(e => { const E = EMOTIONS[e.emo] || {}; return `<div class="feed-item" style="--c:${E.c}">
-      <span class="e">${E.e}</span><div><b>${E.n}</b> <span class="mut" style="font-size:11px">· ${e.ctx}</span><p>${esc(e.note) || (e.trig?.join(', ') || '')}</p></div>
+      <span class="e">${moodSignal(e.emo)}</span><div><b>${moodLabel(e.emo)}</b> <span class="mut" style="font-size:11px">· ${e.ctx}</span><p>${esc(e.note) || (e.trig?.join(', ') || '')}</p></div>
       <div style="text-align:right"><div class="intens">${Array.from({ length: 10 }, (_, i) => `<i class="${i < e.int ? 'f' : ''}"></i>`).join('')}</div><span class="mut mono" style="font-size:10.5px">${new Date(e.ts).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div></div>`; }).join('')
       : '<p class="mut">Aún no hay registros.</p>'}</div></div>
   </section>`;
@@ -664,14 +681,14 @@ let zenMood = null;
 function gymEntrance(mood) {
   const emotion = Object.hasOwn(EMOTIONS, mood) ? EMOTIONS[mood] : null;
   const related = emotion ? [...new Set([emotion.game, ...Object.keys(GAMES).filter(id => GAMES[id].for.includes(mood))])] : [];
-  return `<div class="head"><div><p class="eyebrow">Gym del Trading</p><h1 class="h1">${emotion ? 'Juegos sugeridos' : '¿Cómo te sientes?'}</h1><p class="lead">${emotion ? emotion.n : 'Elige la emoción que mejor describe este momento.'}</p></div>
+  return `<div class="head"><div><p class="eyebrow">Gym del Trading</p><h1 class="h1">${emotion ? 'Juegos sugeridos' : '¿Cómo te sientes?'}</h1><p class="lead">${emotion ? moodLabel(mood) : 'Elige la emoción que mejor describe este momento.'}</p></div>
     <a class="btn ghost" href="${emotion ? '#zen/gimnasio' : '#inicio'}">${emotion ? 'Cambiar emoción' : 'Volver a Inicio'}</a></div>
     ${emotion ? `<div class="games">${related.map(id => {
       const game = GAMES[id];
       return `<article class="card gym-home-card gym-suggested"><span class="gym-game-icon" aria-hidden="true">${game.icon}</span><h2 class="h2">${game.name}</h2>
       <p>${id === emotion.game ? emotion.why : game.desc}</p><div><button type="button" class="btn" data-play="${id}">Jugar a ${game.name}</button></div></article>`;
     }).join('')}</div><div class="quick"><a class="btn ghost" href="#zen">Ver todos los juegos</a></div>` :
-    `<div class="card"><div class="emo-grid">${Object.entries(EMOTIONS).map(([id, item]) => `<a class="emo" href="#zen/gimnasio/${id}"><span class="e" aria-hidden="true">${item.e}</span>${item.n}</a>`).join('')}</div></div>`}`;
+    `<div class="card"><div class="gym-moods">${featuredMoods.map(id => `<a class="emo" href="#zen/gimnasio/${id}">${moodSignal(id)}<span>${moodLabel(id)}</span><span aria-hidden="true">›</span></a>`).join('')}</div></div>`}`;
 }
 function zen() {
   const sub = location.hash.split('/')[1];
@@ -679,11 +696,11 @@ function zen() {
   if (sub && GAMES[sub]) setTimeout(() => launchGame(sub), 30);
   const reco = zenMood ? EMOTIONS[zenMood].game : null;
   return `<div class="head"><div><p class="eyebrow">Zona Zen</p><h1 class="h1">Baja <em>revoluciones</em></h1><p class="lead">Juegos cortos, sin presión y sin dinero en juego, pensados para soltar la tensión que deja el mercado. Dile cómo estás y te sugerimos uno.</p></div></div>
-  <div class="card" style="margin-bottom:18px"><div class="h2">¿Qué sientes ahora?</div><div class="tri" id="zen-mood" style="margin-top:12px">${Object.entries(EMOTIONS).map(([k, e]) => `<button class="chip ${zenMood === k ? 'on' : ''}" data-k="${k}">${e.e} ${e.n}</button>`).join('')}</div>
+  <div class="card" style="margin-bottom:18px"><div class="h2">¿Qué sientes ahora?</div><div class="tri" id="zen-mood" style="margin-top:12px">${Object.keys(EMOTIONS).map(k => `<button class="chip ${zenMood === k ? 'on' : ''}" data-k="${k}">${moodSignal(k)} ${moodLabel(k)}</button>`).join('')}</div>
     ${reco ? `<div class="reco"><span class="big">${GAMES[reco].icon}</span><div style="flex:1"><b>Para ${EMOTIONS[zenMood].n.toLowerCase()}: ${GAMES[reco].name}</b><p style="font-size:13px;color:var(--tx2)">${EMOTIONS[zenMood].why}</p></div><button class="btn sm" data-play="${reco}">Jugar</button></div>` : ''}</div>
   <div class="games">${Object.entries(GAMES).map(([k, g]) => `<div class="card game-card ${reco === k ? 'glow' : ''}" data-play="${k}" style="--c:${g.color}" tabindex="0" role="button" aria-label="Jugar ${g.name}">
     <div class="art"><span>${g.icon}</span></div><h3>${g.name}</h3><p>${g.desc}</p><p class="science">${g.science}</p>
-    <div class="for">${g.for.map(f => `<span>${EMOTIONS[f].e} ${EMOTIONS[f].n}</span>`).join('')}<span>⏱ ${g.time}</span></div></div>`).join('')}</div>
+    <div class="for">${g.for.map(f => `<span>${moodSignal(f)} ${moodLabel(f)}</span>`).join('')}<span>⏱ ${g.time}</span></div></div>`).join('')}</div>
   <p class="science" style="margin-top:24px;max-width:80ch">Estos juegos son herramientas de regulación, no terapia. La idea es simple: cortar el impulso, bajar la activación y volver al gráfico con la cabeza fría. Si la ansiedad es frecuente o intensa, habla con un profesional.</p>`;
 }
 bind.zen = root => {
