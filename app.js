@@ -68,7 +68,7 @@ const store = (() => {
   return {
     get d() { return data; },
     save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { toast('No se pudo guardar en este navegador'); } },
-    reset() { data = { trades: [], emotions: [], zen: [], attendance: data.attendance, settings: data.settings }; this.save(); },
+    reset() { data = { trades: [], emotions: [], zen: [], attendance: data.attendance, settings: data.settings, rankProfile: data.rankProfile }; this.save(); },
   };
 })();
 const trades = () => [...store.d.trades].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -132,6 +132,11 @@ function boot() {
     overlay.classList.add('leave');
     document.body.classList.remove('booting', 'boot-revealing');
     $('#app').inert = false;
+    if (store.d.rankProfile) {
+      Rank.enter(store.d.rankProfile);
+      store.save();
+      if (current === 'inicio' || current === 'rango') rerender();
+    }
     if (!reduce && !overlay.classList.contains('portal-opening')) $('#app').classList.add('enter');
     if (overlay.contains(document.activeElement)) $('#view').focus({ preventScroll: true });
     setTimeout(() => overlay.remove(), reduce ? 0 : 420);
@@ -260,7 +265,7 @@ function ringChart(v, label, color = '#00ff41') {
 /* =====================================================================
    VISTAS
    ===================================================================== */
-const views = { inicio, asistencia, operaciones, analisis, emociones, zen };
+const views = { inicio, asistencia, operaciones, analisis, emociones, zen, rango };
 let current = 'inicio';
 function route() {
   const v = (location.hash.slice(1) || 'inicio').split('/')[0];
@@ -316,6 +321,7 @@ function inicio() {
       <p>Haz una pausa y elige un juego según cómo te sientes.</p>
       <a class="btn" href="#zen/gimnasio">Entrar al gimnasio</a></div>
     </section>
+    ${rankCard()}
     <div class="gym-home-grid">
       <section class="card gym-home-card"><h2 class="h2">Asistencia a clases</h2>
         <p>${attendanceSummary()}</p><div><a class="btn ghost" href="#asistencia">Abrir asistencia</a></div></section>
@@ -327,6 +333,42 @@ function inicio() {
     </div>
   </div>`;
 }
+
+function rankBadge(level){
+  return `<span class="rank-badge" style="--metal:${level.color}" aria-hidden="true"><i>${level.mark}</i></span>`;
+}
+function rankCard(){
+  const profile=store.d.rankProfile,p=Rank.progress(store.d);
+  return `<section class="card rank-home"><div>${rankBadge(p?.level||Rank.levels[0])}<div><h2 class="h2">${p?esc(profile.name)+' · '+p.level.name:'Tu rango'}</h2>
+    <p>${p?`${p.score} puntos · ${p.streak} días de racha`:'Crea tu perfil para empezar a sumar puntos.'}</p></div></div>
+    <a class="btn ghost" href="#rango">${p?'Ver progreso':'Crear perfil'}</a></section>`;
+}
+function rango(){
+  const profile=store.d.rankProfile,p=Rank.progress(store.d);
+  const breakdown=p?`<dl class="rank-breakdown">${[['Días activos','visits'],['Constancia','consistency'],['Pausas en juegos','games'],['Diario','journal'],['Bono positivo','positive']].map(([label,key])=>`<div><dt>${label}</dt><dd>+${p.breakdown[key]}</dd></div>`).join('')}</dl>`:'';
+  return `<div class="head"><div><p class="eyebrow">Freedom System</p><h1 class="h1">Mi rango</h1><p class="lead">Clasificación personal · guardada en este navegador</p></div><a class="btn ghost" href="#inicio">Volver a Inicio</a></div>
+  <div class="gym-home">${p?`<section class="card rank-profile" style="--metal:${p.level.color}">${rankBadge(p.level)}<div><p class="eyebrow">${esc(profile.name)}</p><h2>${p.level.name}</h2><p><b>${p.score} puntos</b> · ${p.streak} días de racha</p>
+    ${p.next?`<progress value="${p.score-p.level.min}" max="${p.next.min-p.level.min}" aria-label="Progreso al rango ${p.next.name}"></progress><p>Te faltan ${p.next.min-p.score} puntos para ${p.next.name}.</p>`:'<p>Alcanzaste el rango más alto.</p>'}</div>${breakdown}</section>`:
+  `<form id="rank-signup" class="card gym-home-card"><h2 class="h2">Crea tu perfil local</h2><label class="f"><span>Nombre o apodo</span><input name="name" maxlength="32" required autocomplete="nickname"></label><div><button class="btn">Activar mi progreso</button></div><p id="rank-error" role="alert"></p></form>`}
+  <section class="card gym-home-card"><h2 class="h2">Rangos</h2><div class="rank-levels">${Rank.levels.map((level,i)=>`<div class="rank-tier ${p?.index===i?'rank-current':''}" style="--metal:${level.color}">${rankBadge(level)}<strong>${level.name}</strong><small>${level.min} pts${p?.index===i?' · Tu rango':''}</small></div>`).join('')}</div></section>
+  <section class="card gym-home-card"><h2 class="h2">Cómo sumas puntos</h2><ul class="rank-rules">
+    <li><b>Entrada diaria:</b> +10 la primera vez que pulsas para empezar. Cada 7 días seguidos suma +25.</li>
+    <li><b>Pausa en un juego:</b> +15 al jugar al menos 20 segundos y pulsar Terminar. Suma +5 si el juego corresponde a la emoción elegida. Hasta 3 juegos distintos al día.</li>
+    <li><b>Diario:</b> +5 por operación nueva, sea ganancia o pérdida, hasta 3 al día. Un registro positivo añade un bono fijo de +5 por día.</li></ul>
+    <p>Los puntos empiezan al crear el perfil. Los límites diarios se calculan en hora de Caracas. El registro es manual y el rango se calcula en este dispositivo.</p></section></div>`;
+}
+bind.rango = root => {
+  $('#rank-signup',root)?.addEventListener('submit',event=>{
+    event.preventDefault();
+    const name=new FormData(event.target).get('name').trim();
+    if(!name){$('#rank-error',root).textContent='Escribe un nombre o apodo.';return;}
+    if(store.d.rankProfile)return;
+    const now=Date.now();
+    store.d.rankProfile={name,created:now,days:[]};
+    Rank.enter(store.d.rankProfile,now);
+    store.save();rerender();$('#view').focus();toast('Perfil creado · +10 puntos');
+  });
+};
 
 const classTime = new Intl.DateTimeFormat('es-VE', {
   timeZone: 'America/Caracas', dateStyle: 'medium', timeStyle: 'short',
@@ -460,8 +502,13 @@ function openTradeForm(t) {
       };
       rec.r = rec.stop != null && rec.entry != null && rec.stop !== rec.entry ? rec.pnl / (Math.abs(rec.entry - rec.stop) * (rec.qty || 1) * (rec.mult || 1)) : null;
       const i = store.d.trades.findIndex(x => x.id === rec.id);
+      if(i>=0&&store.d.trades[i].rankAt)rec.rankAt=store.d.trades[i].rankAt;
+      else if(i<0&&store.d.rankProfile)rec.rankAt=Date.now();
+      const before=Rank.progress(store.d)?.score||0;
       i >= 0 ? (store.d.trades[i] = rec) : store.d.trades.push(rec);
+      const gained=(Rank.progress(store.d)?.score||0)-before;
       store.save(); closeModal(); rerender();
+      if(gained>0)toast(`Operación guardada · +${gained} puntos de rango`);
       Sound.chime(rec.pnl >= 0 ? 659.25 : 392);
       toast(rec.pnl >= 0 ? `✅ ${rec.symbol} ${money(rec.pnl)} registrada` : `Registrada ${rec.symbol} ${money(rec.pnl)}. Respira: una operación no define tu sistema.`);
       if (rec.pnl < 0 && ['ira', 'frustracion', 'ansiedad', 'miedo', 'fomo'].includes(rec.emoAfter))
@@ -512,6 +559,7 @@ bind.operaciones = root => {
     const file = e.target.files[0]; if (!file) return;
     file.text().then(txt => { const d = JSON.parse(txt); if (!Array.isArray(d.trades)) throw 0;
       Object.assign(store.d, { trades: d.trades, emotions: d.emotions || [], zen: d.zen || [] });
+      if(d.rankProfile&&typeof d.rankProfile.name==='string'&&Number.isFinite(d.rankProfile.created)&&Math.abs(d.rankProfile.created)<=8.64e15&&Array.isArray(d.rankProfile.days))store.d.rankProfile=d.rankProfile;
       if (Array.isArray(d.attendance)) store.d.attendance = d.attendance.filter(row => row && typeof row.id === 'string' && typeof row.title === 'string' &&
         Number.isFinite(row.start) && Number.isFinite(row.end) && row.end > row.start && Math.abs(row.start) <= 8.64e15 && Math.abs(row.end) <= 8.64e15 &&
         (row.marked == null || (Number.isFinite(row.marked) && row.marked >= row.start && row.marked < row.end)));
@@ -722,17 +770,43 @@ let activeGame = null;
 function launchGame(id) {
   if (activeGame) return;
   const g = GAMES[id], t0 = Date.now();
+  const [, routePart, routeMood] = location.hash.split('/');
+  const latest = lastEmotion();
+  const mood = (routePart === 'gimnasio' ? routeMood : zenMood) ||
+    (Number.isFinite(latest?.ts) && Math.abs(latest.ts)<=8.64e15 && Rank.day(latest.ts) === Rank.day(t0) ? latest.emo : null);
+  const suggested = !!(mood && Object.hasOwn(EMOTIONS,mood) && (EMOTIONS[mood].game === id || g.for.includes(mood)));
   const st = document.createElement('div'); st.className = 'stage';
   st.innerHTML = `<div class="stage-top"><span style="font-size:26px">${g.icon}</span><h2>${g.name}</h2><div class="meta"><span id="g-meta"></span>
     <button class="chip" id="g-sound" aria-pressed="${Sound.on}">♪</button><button class="btn sm ghost" id="g-close">Terminar ✕</button></div></div><div class="stage-body" id="g-body"></div>`;
   document.body.appendChild(st); document.body.style.overflow = 'hidden';
   const meta = txt => ($('#g-meta', st).textContent = txt);
-  const cleanup = g.start($('#g-body', st), meta) || (() => {});
+  const body = $('#g-body', st);
+  const cleanup = g.start(body, meta) || (() => {});
+  const progressEvents = new AbortController(), eventOptions = {capture:true,signal:progressEvents.signal};
+  let lastVisible = null, activeMs = 0, engaged = false;
+  function updatePlayTime(){
+    const now=performance.now();
+    if(lastVisible!==null)activeMs+=now-lastVisible;
+    lastVisible=engaged&&!document.hidden?now:null;
+  }
+  function interact(){engaged=true;updatePlayTime();}
+  body.addEventListener('pointerdown',interact,eventOptions);
+  st.addEventListener('keydown',event=>{
+    if(body.contains(event.target)||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key))interact();
+  },eventOptions);
+  document.addEventListener('visibilitychange',updatePlayTime,eventOptions);
   activeGame = { close };
   function close() {
+    updatePlayTime();
+    progressEvents.abort();
     cleanup(); st.remove(); document.body.style.overflow = ''; activeGame = null;
     const sec = Math.round((Date.now() - t0) / 1000);
-    if (sec >= 20) { store.d.zen.push({ ts: Date.now(), game: id, sec }); store.save(); toast(`🌿 ${Math.max(1, Math.round(sec / 60))} min de pausa guardados`); }
+    if (sec >= 20) {
+      const before=Rank.progress(store.d)?.score||0;
+      store.d.zen.push({ts:Date.now(),game:id,sec,rankEligible:Boolean(store.d.rankProfile)&&activeMs>=20000,suggested});
+      const gained=(Rank.progress(store.d)?.score||0)-before;
+      store.save();toast(gained>0?`Pausa guardada · +${gained} puntos de rango`:'Pausa guardada');
+    }
     if (Object.hasOwn(GAMES, location.hash.split('/')[1]) && location.hash.startsWith('#zen/')) history.replaceState(null, '', '#zen');
   }
   $('#g-close', st).onclick = close;
