@@ -14,7 +14,8 @@
     function paint(focus) {
       root.innerHTML = `<div class="gym-play"><div class="quick"><button class="btn sm ghost" data-gym="pause">${paused ? 'Continuar' : 'Pausar'}</button><button class="btn sm ghost" data-gym="reset">Reiniciar</button></div>
         ${paused ? '<p role="status">Ronda en pausa.</p>' : render()}</div>`;
-      if (focus) root.querySelector(`[data-gym="${focus}"]:not(:disabled)`)?.focus();
+      if (focus) (root.querySelector(`[data-gym="${focus}"]:not(:disabled)`) ||
+        root.querySelector('[data-gym="next"], .round-end button, .round-board button:not(:disabled), .decision-actions button'))?.focus();
     }
     function click(event) {
       const control = event.target.closest('[data-gym]');
@@ -31,7 +32,12 @@
     return () => root.removeEventListener('click', click);
   }
   const next = '<button class="btn" data-gym="next">Siguiente nivel</button>';
-  const complete = text => `<p class="gym-game-status" role="status">${text}</p>`;
+  const scoreboard = (style, step, total, score, caption, value) => `<div class="round-hud hud-${style}">
+    <div class="round-hud-copy"><span>Progreso · ${step} de ${total}</span><b>${score} <small>PTS</small></b></div>
+    <div class="round-hud-foot"><progress value="${step}" max="${total}" aria-label="Retos completados"></progress><span>${caption} <strong>${value}</strong></span></div>
+  </div>`;
+  const reward = (title, points, detail = '') => `<div class="round-reward" role="status"><span aria-hidden="true">✦</span><div><b>${title}</b>${detail?`<p>${detail}</p>`:''}</div><strong>+${points}</strong></div>`;
+  const end = (title, score, detail) => `<div class="round-end"><h3>${title}</h3><strong>${score} <small>PTS</small></strong><p>${detail}</p><button class="btn" data-gym="reset">Jugar otra vez</button></div>`;
   const palettes = [
     ['#17342f','#275044','#39715f','#55967c','#83c3a8','#baedda'],
     ['#241f40','#39335a','#514779','#75679e','#9c8ac3','#cdbde7'],
@@ -43,22 +49,30 @@
     desc:'Ordena seis fichas de oscuro a claro. Toca dos fichas para intercambiarlas.',
     science:'Rompecabezas visual de tres niveles, sin cronómetro.',
     start(root,meta) {
-      let level=0, board, selected, history, guides=false;
+      let level=0, board, selected, history, guides=false, moves=0, score=0, earned=0, swapped=[];
       const solved=()=>board.every((value,index)=>value===index);
-      function reset(){do {board=shuffled([0,1,2,3,4,5]);} while(solved());selected=null;history=[];}
+      function reset(){do {board=shuffled([0,1,2,3,4,5]);} while(solved());selected=null;history=[];moves=0;earned=0;swapped=[];}
       reset();
-      return session(root,meta,()=>`<p>Nivel ${level+1} de 3 · Ordena de oscuro a claro.</p>
-        <div class="tone-board">${board.map((tone,i)=>`<button class="tone-cell" data-gym="tile-${i}" aria-label="Posición ${i+1}${guides?', tono '+(tone+1):''}" aria-pressed="${selected===i}" style="--tone:${palettes[level][tone]}" ${solved()?'disabled':''}>${guides?'<span>'+(tone+1)+'</span>':''}</button>`).join('')}</div>
+      return session(root,meta,()=>`${scoreboard('tones',level+Number(solved()),3,score,'Movimientos',moves)}
+        <div class="round-board round-tones"><p>Nivel ${level+1} · Ordena de oscuro a claro.</p>
+        <div class="tone-target" aria-hidden="true" style="--target:linear-gradient(90deg,${palettes[level].join(',')})"></div>
+        <div class="tone-board">${board.map((tone,i)=>`<button class="tone-cell ${swapped.includes(i)?'tone-swapped':''}" data-gym="tile-${i}" aria-label="Posición ${i+1}${guides?', tono '+(tone+1):''}" aria-pressed="${selected===i}" style="--tone:${palettes[level][tone]}" ${solved()?'disabled':''}>${guides?'<span>'+(tone+1)+'</span>':''}</button>`).join('')}</div></div>
         <div class="quick"><button class="btn ghost sm" data-gym="guide">${guides?'Ocultar guía':'Mostrar guía numérica'}</button><button class="btn ghost sm" data-gym="undo" ${history.length&&!solved()?'':'disabled'}>Deshacer</button></div>
-        ${solved()?complete(level===2?'Completaste los tres degradados.':'Degradado completado.')+(level<2?next:''):''}`, key=>{
+        <p class="round-hint">Hasta 100 puntos por nivel. Cada intercambio extra después del quinto resta 8.</p>
+        ${solved()?reward('Degradado completado',earned)+(level<2?next:end('Colección completada',score,'Ordenaste los tres degradados.')):''}`, key=>{
+          swapped=[];
           if(key==='guide'){guides=!guides;return;}
-          if(key==='reset'){level=0;reset();return;}
+          if(key==='reset'){level=0;score=0;reset();return;}
           if(key==='next'&&solved()&&level<2){level++;reset();return;}
           if(key==='undo'&&history.length&&!solved()){board=history.pop();selected=null;return;}
           if(!key.startsWith('tile-')||solved())return;
           const i=Number(key.slice(5));
           if(selected===null){selected=i;return;}
-          if(selected!==i){history.push(board.slice());[board[selected],board[i]]=[board[i],board[selected]];}
+          if(selected!==i){
+            history.push(board.slice());swapped=[selected,i];moves++;
+            [board[selected],board[i]]=[board[i],board[selected]];
+            if(solved()){earned=Math.max(40,100-8*Math.max(0,moves-5));score+=earned;}
+          }
           selected=null;
         });
     },
@@ -79,22 +93,33 @@
     desc:'Gira las piezas hasta que todos los tramos formen un circuito cerrado.',
     science:'Tres circuitos sin límite de tiempo. Cada toque gira una pieza 90°.',
     start(root,meta){
-      let level=0, pieces, target, moves;
+      let level=0, pieces, target, moves, score=0, earned=0, optimum=0, spun=null;
       const solved=()=>pieces.every((value,i)=>value===target[i]);
       function reset(){
         target=Array.from({length:9},(_,i)=>mask(layouts[level],i));
         do { pieces=target.map(value=>{for(let i=Math.floor(Math.random()*4);i>0;i--)value=rotate(value);return value;}); } while(solved());
-        moves=0;
+        optimum=pieces.reduce((sum, piece, i)=>{
+          let turns=0;
+          while(piece!==target[i]){piece=rotate(piece);turns++;}
+          return sum+turns;
+        },0);
+        moves=0;earned=0;spun=null;
       }
       reset();
       const sides=[[12,0],[24,12],[12,24],[0,12]],names=['arriba','derecha','abajo','izquierda'];
-      return session(root,meta,()=>`<p>Nivel ${level+1} de 3 · ${moves} giros · Toca una pieza para girarla.</p>
-        <div class="circuit-board ${solved()?'is-solved':''}">${pieces.map((bit,i)=>bit?`<button data-gym="pipe-${i}" aria-label="Pieza ${i+1}: ${names.filter((_,j)=>bit&(1<<j)).join(' y ')}" ${solved()?'disabled':''}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">${sides.map(([x,y],j)=>bit&(1<<j)?`<path d="M12 12L${x} ${y}"/>`:'').join('')}<circle cx="12" cy="12" r="2.8"/></svg></button>`:'<span class="pipe-gap"></span>').join('')}</div>
-        ${solved()?complete(level===2?'Completaste los tres circuitos.':'Circuito cerrado.')+(level<2?next:''):''}`,key=>{
-          if(key==='reset'){level=0;reset();return;}
+      return session(root,meta,()=>`${scoreboard('circuit',level+Number(solved()),3,score,'Giros',moves)}
+        <div class="round-board round-circuit"><p>Nivel ${level+1} · Toca una pieza para girarla.</p>
+        <div class="circuit-board ${solved()?'is-solved':''}">${pieces.map((bit,i)=>bit?`<button class="${spun===i?'pipe-turned':''}" data-gym="pipe-${i}" aria-label="Pieza ${i+1}: ${names.filter((_,j)=>bit&(1<<j)).join(' y ')}" ${solved()?'disabled':''}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">${sides.map(([x,y],j)=>bit&(1<<j)?`<path d="M12 12L${x} ${y}"/>`:'').join('')}<circle cx="12" cy="12" r="2.8"/></svg></button>`:'<span class="pipe-gap"></span>').join('')}</div></div>
+        <p class="round-hint">Cierra el circuito en ${optimum} giros para sumar 100 puntos. Cada giro extra resta 5.</p>
+        ${solved()?reward('Circuito cerrado',earned)+(level<2?next:end('Circuitos completados',score,'Cerraste los tres recorridos.')):''}`,key=>{
+          spun=null;
+          if(key==='reset'){level=0;score=0;reset();return;}
           if(key==='next'&&solved()&&level<2){level++;reset();return;}
-          if(key.startsWith('pipe-')&&!solved()){const i=Number(key.slice(5));pieces[i]=rotate(pieces[i]);moves++;}
+          if(key.startsWith('pipe-')&&!solved()){
+            const i=Number(key.slice(5));spun=i;pieces[i]=rotate(pieces[i]);moves++;
+            if(solved()){earned=Math.max(40,100-5*Math.max(0,moves-optimum));score+=earned;}
+          }
         });
     },
   };
@@ -140,25 +165,29 @@
     desc:'Resuelve cinco situaciones ficticias según la regla de cada ronda.',
     science:'Práctica de disciplina con escenarios simulados y sin reloj.',
     start(root,meta){
-      let order=cases.slice(), step=0, feedback='', correct=false, retried=false, firstTry=0;
+      let order=cases.slice(), step=0, feedback='', correct=false, retried=false, firstTry=0, score=0, streak=0, earned=0;
       return session(root,meta,()=>{
-        if(step===order.length)return `<div class="decision-end"><h3>Práctica completada</h3><p>Revisaste las cinco situaciones. Acertaste ${firstTry} de ${order.length} al primer intento.</p><button class="btn" data-gym="reset">Volver a practicar</button></div>`;
+        if(step===order.length)return end('Práctica completada',score,`Acertaste ${firstTry} de ${order.length} al primer intento.`);
         const round=order[step];
-        return `<div class="decision-top"><div><p>Situación ${step+1} de ${order.length}</p><h3>${round.title}</h3></div><progress value="${step+1}" max="${order.length}" aria-label="Progreso de situaciones"></progress></div>
+        return `${scoreboard('plan',step+Number(correct),order.length,score,'Racha',streak)}<div class="decision-top"><div><p>Situación ${step+1} de ${order.length}</p><h3>${round.title}</h3></div></div>
           <div class="card gym-rule"><b>Tu regla para esta ronda</b><p>${round.rule}</p></div>
           ${planChart(round)}
           <dl class="decision-facts">${round.facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
           <p class="decision-question">Con esta regla, ¿qué harías ahora?</p>
-          ${feedback?`<div class="gym-game-status ${correct?'decision-correct':''}" role="status"><b>${correct?'Correcto · '+(round.enter?'Entrar':'Esperar'):'Revisa la regla'}</b><p>${feedback}</p></div>`:''}
+          ${feedback?(correct?reward('Correcto · '+(round.enter?'Entrar':'Esperar'),earned,feedback):`<div class="gym-game-status" role="status"><b>Revisa la regla</b><p>${feedback}</p></div>`):''}
+          ${!correct?'<p class="round-hint">100 puntos al primer intento, más 20 por cada acierto previo de la racha. Corregir una respuesta suma 50.</p>':''}
           <div class="quick decision-actions">${correct?`<button class="btn" data-gym="next">${step===order.length-1?'Ver resultado':'Siguiente situación'}</button>`:'<button class="btn ghost" data-gym="wait">Esperar</button><button class="btn" data-gym="enter">Simular entrada</button>'}</div>`;
       },key=>{
-        if(key==='reset'){order=cases.slice();step=0;feedback='';correct=false;retried=false;firstTry=0;return;}
+        if(key==='reset'){order=cases.slice();step=0;feedback='';correct=false;retried=false;firstTry=0;score=0;streak=0;earned=0;return;}
         if(step===order.length)return;
         if(key==='next'&&correct){step++;feedback='';correct=false;retried=false;return;}
         if(!['wait','enter'].includes(key)||correct)return;
         correct=(key==='enter')===order[step].enter;
-        if(correct&&!retried)firstTry++;
-        if(!correct)retried=true;
+        if(correct){
+          earned=retried?50:100+20*streak;
+          score+=earned;
+          if(!retried){firstTry++;streak++;}
+        }else{retried=true;streak=0;}
         feedback=order[step].why+(correct?'':' Reintenta con ese dato.');
       });
     },
