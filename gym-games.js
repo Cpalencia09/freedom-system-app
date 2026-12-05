@@ -98,32 +98,68 @@
         });
     },
   };
-  const cases=[
-    ['Después de dos pérdidas seguidas, hago una pausa.','Acaba de cerrarse tu segunda pérdida y aparece un nuevo movimiento.','La condición de pausa ya se cumplió.',false],
-    ['Solo simulo la entrada cuando cierre la vela y el riesgo esté dentro del límite.','La vela cerró y el riesgo proyectado está dentro del límite.','En este escenario se cumplen ambas condiciones.',true],
-    ['Si alcanzo mi objetivo de sesión, cierro el ejercicio.','Ya alcanzaste tu objetivo. El mercado sigue moviéndose.','Tu regla de cierre ya se activó.',false],
-    ['Si falta alguna condición, espero.','El patrón está completo, pero la vela aún no cerró.','La vela abierta todavía no cumple tu regla.',false],
-    ['Solo simulo una entrada si el riesgo está dentro del límite previsto.','La configuración cumple los requisitos del ejercicio, incluido el límite de riesgo.','La condición de riesgo se cumple.',true],
+  const cases = [
+    { title:'La vela sigue abierta', rule:'Entra solo si una vela cierra por encima de 100,00.',
+      facts:[['Último precio','101,50'],['Estado de la vela','En curso']],
+      candle:[99.4,102.2,98.8,101.5], open:true, enter:false,
+      why:'101,50 es el precio actual. Mientras la vela siga abierta, aún no hay un cierre por encima de 100,00.' },
+    { title:'Ruptura confirmada', rule:'Entra si la vela cierra por encima de 100,00 y el riesgo es de 1% o menos.',
+      facts:[['Cierre confirmado','101,80'],['Riesgo de la entrada','0,8%']],
+      candle:[99.6,102.5,99.2,101.8], enter:true,
+      why:'El cierre de 101,80 supera 100,00 y el riesgo de 0,8% está dentro del límite de 1%.' },
+    { title:'El riesgo se pasa del límite', rule:'Entra si la vela cierra por encima de 100,00 y el riesgo es de 1% o menos.',
+      facts:[['Cierre confirmado','102,10'],['Riesgo de la entrada','1,6%']],
+      candle:[99.6,103,99.2,102.1], enter:false,
+      why:'La ruptura está confirmada. El riesgo de 1,6% supera el límite de 1%, así que la segunda condición no se cumple.' },
+    { title:'Dos pérdidas seguidas', rule:'Después de dos pérdidas consecutivas, deja pasar la siguiente oportunidad.',
+      facts:[['Últimas operaciones','−1 R y −1 R'],['Cierre de la nueva señal','102,30']],
+      candle:[99.8,103,99.3,102.3], enter:false,
+      why:'La señal cerró por encima del nivel, pero las dos pérdidas consecutivas activaron la pausa de tu plan.' },
+    { title:'El límite exacto', rule:'Entra si la vela cierra por encima de 100,00 y el riesgo es de 1% o menos.',
+      facts:[['Cierre confirmado','100,90'],['Riesgo de la entrada','1,0%']],
+      candle:[99.5,101.7,98.9,100.9], enter:true,
+      why:'100,90 supera el nivel y 1,0% coincide con el máximo permitido. Ambas condiciones se cumplen.' },
   ];
+  const leadingCandles = [
+    [95.7,97.1,95.1,96.7],[96.7,98.1,96.4,97.5],[97.5,98,96.1,96.8],[96.8,98.5,96.4,97.9],
+    [97.9,99.1,97.3,98.7],[98.7,99.4,97.9,98.2],[98.2,99.6,97.8,99.1],[99.1,99.8,98.6,99.5],
+  ];
+  const priceY = price => (104-price)*10;
+  function planChart(round) {
+    const close = round.candle[3].toFixed(2).replace('.',',');
+    return `<figure class="decision-chart" aria-label="Gráfico simulado. Nivel 100,00. Última vela ${round.open?'en curso':'cerrada'} a ${close}.">
+      <div class="decision-chart-head"><strong>Mercado simulado</strong><span>${round.open?'Vela en curso':'Vela cerrada'}</span></div>
+      <div class="decision-plot" aria-hidden="true"><div class="decision-level" style="top:${priceY(100)}%"><span>100,00 · Nivel</span></div>
+      ${[...leadingCandles,round.candle].map(([open,high,low,last],i)=>`<i class="decision-candle ${last<open?'down':''} ${i===8?'latest':''}" style="--x:${6+i*8.1}%;--top:${priceY(high)}%;--height:${(high-low)*10}%;--body-top:${(high-Math.max(open,last))/(high-low)*100}%;--body-size:${Math.abs(open-last)/(high-low)*100}%"><b></b></i>`).join('')}
+      <span class="decision-axis" style="top:10%">103,00</span><span class="decision-axis" style="top:70%">97,00</span></div>
+      <figcaption>${round.open?'Último precio':'Último cierre'} <strong>${close}</strong></figcaption></figure>`;
+  }
   GAMES.plan = {
     name:'¿Entro o espero?',icon:'↔',color:'#aaf5d3',time:'1–3 min',
     for:['ira','euforia','fomo','confianza','miedo','aburrimiento'],
     desc:'Resuelve cinco situaciones ficticias según la regla de cada ronda.',
     science:'Práctica de disciplina con escenarios simulados y sin reloj.',
     start(root,meta){
-      let order=shuffled(cases), step=0, feedback='', correct=false;
+      let order=cases.slice(), step=0, feedback='', correct=false, retried=false, firstTry=0;
       return session(root,meta,()=>{
-        if(step===order.length)return complete('Completaste las cinco situaciones.');
-        const [rule,situation]=order[step];
-        return `<p>Situación ${step+1} de ${order.length}</p><div class="card gym-rule"><b>Tu regla</b><p>${rule}</p></div><h3>${situation}</h3>
-          <div class="quick">${correct?'<button class="btn" data-gym="next">Continuar</button>':'<button class="btn" data-gym="wait">Esperar</button><button class="btn ghost" data-gym="enter">Simular entrada</button>'}</div>${complete(feedback)}`;
+        if(step===order.length)return `<div class="decision-end"><h3>Práctica completada</h3><p>Revisaste las cinco situaciones. Acertaste ${firstTry} de ${order.length} al primer intento.</p><button class="btn" data-gym="reset">Volver a practicar</button></div>`;
+        const round=order[step];
+        return `<div class="decision-top"><div><p>Situación ${step+1} de ${order.length}</p><h3>${round.title}</h3></div><progress value="${step+1}" max="${order.length}" aria-label="Progreso de situaciones"></progress></div>
+          <div class="card gym-rule"><b>Tu regla para esta ronda</b><p>${round.rule}</p></div>
+          ${planChart(round)}
+          <dl class="decision-facts">${round.facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+          <p class="decision-question">Con esta regla, ¿qué harías ahora?</p>
+          ${feedback?`<div class="gym-game-status ${correct?'decision-correct':''}" role="status"><b>${correct?'Correcto · '+(round.enter?'Entrar':'Esperar'):'Revisa la regla'}</b><p>${feedback}</p></div>`:''}
+          <div class="quick decision-actions">${correct?`<button class="btn" data-gym="next">${step===order.length-1?'Ver resultado':'Siguiente situación'}</button>`:'<button class="btn ghost" data-gym="wait">Esperar</button><button class="btn" data-gym="enter">Simular entrada</button>'}</div>`;
       },key=>{
-        if(key==='reset'){order=shuffled(cases);step=0;feedback='';correct=false;return;}
+        if(key==='reset'){order=cases.slice();step=0;feedback='';correct=false;retried=false;firstTry=0;return;}
         if(step===order.length)return;
-        if(key==='next'&&correct){step++;feedback='';correct=false;return;}
+        if(key==='next'&&correct){step++;feedback='';correct=false;retried=false;return;}
         if(!['wait','enter'].includes(key)||correct)return;
-        correct=(key==='enter')===order[step][3];
-        feedback=correct?order[step][2]:'Vuelve a leer la regla y prueba otra vez.';
+        correct=(key==='enter')===order[step].enter;
+        if(correct&&!retried)firstTry++;
+        if(!correct)retried=true;
+        feedback=order[step].why+(correct?'':' Reintenta con ese dato.');
       });
     },
   };
