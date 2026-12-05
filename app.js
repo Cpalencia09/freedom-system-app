@@ -678,6 +678,16 @@ bind.emociones = root => bindCheckin($('#ck-root', root), rerender);
 
 /* ---------------- ZONA ZEN ---------------- */
 let zenMood = null;
+const gameCoverArt = {
+  tones: '<i></i><i></i><i></i><i></i><i></i>',
+  circuit: '<i></i><i></i><i></i>',
+  plan: '<i></i><i></i><i></i><i></i><i></i><i></i>',
+};
+function gameCover(id) {
+  return Object.hasOwn(gameCoverArt, id)
+    ? `<div class="art game-cover cover-${id}" aria-hidden="true"><div class="cover-design">${gameCoverArt[id]}</div></div>`
+    : `<div class="art" aria-hidden="true"><span>${GAMES[id].icon}</span></div>`;
+}
 function gymEntrance(mood) {
   const emotion = Object.hasOwn(EMOTIONS, mood) ? EMOTIONS[mood] : null;
   const related = emotion ? [...new Set([emotion.game, ...Object.keys(GAMES).filter(id => GAMES[id].for.includes(mood))])] : [];
@@ -685,7 +695,7 @@ function gymEntrance(mood) {
     <a class="btn ghost" href="${emotion ? '#zen/gimnasio' : '#inicio'}">${emotion ? 'Cambiar emoción' : 'Volver a Inicio'}</a></div>
     ${emotion ? `<div class="games">${related.map(id => {
       const game = GAMES[id];
-      return `<article class="card gym-home-card gym-suggested"><span class="gym-game-icon" aria-hidden="true">${game.icon}</span><h2 class="h2">${game.name}</h2>
+      return `<article class="card gym-home-card gym-suggested">${Object.hasOwn(gameCoverArt, id) ? gameCover(id) : `<span class="gym-game-icon" aria-hidden="true">${game.icon}</span>`}<h2 class="h2">${game.name}</h2>
       <p>${id === emotion.game ? emotion.why : game.desc}</p><div><button type="button" class="btn" data-play="${id}">Jugar a ${game.name}</button></div></article>`;
     }).join('')}</div><div class="quick"><a class="btn ghost" href="#zen">Ver todos los juegos</a></div>` :
     `<div class="card"><div class="gym-moods">${featuredMoods.map(id => `<a class="emo" href="#zen/gimnasio/${id}">${moodSignal(id)}<span>${moodLabel(id)}</span><span aria-hidden="true">›</span></a>`).join('')}</div></div>`}`;
@@ -699,7 +709,7 @@ function zen() {
   <div class="card" style="margin-bottom:18px"><div class="h2">¿Qué sientes ahora?</div><div class="tri" id="zen-mood" style="margin-top:12px">${Object.keys(EMOTIONS).map(k => `<button class="chip ${zenMood === k ? 'on' : ''}" data-k="${k}">${moodSignal(k)} ${moodLabel(k)}</button>`).join('')}</div>
     ${reco ? `<div class="reco"><span class="big">${GAMES[reco].icon}</span><div style="flex:1"><b>Para ${EMOTIONS[zenMood].n.toLowerCase()}: ${GAMES[reco].name}</b><p style="font-size:13px;color:var(--tx2)">${EMOTIONS[zenMood].why}</p></div><button class="btn sm" data-play="${reco}">Jugar</button></div>` : ''}</div>
   <div class="games">${Object.entries(GAMES).map(([k, g]) => `<div class="card game-card ${reco === k ? 'glow' : ''}" data-play="${k}" style="--c:${g.color}" tabindex="0" role="button" aria-label="Jugar ${g.name}">
-    <div class="art"><span>${g.icon}</span></div><h3>${g.name}</h3><p>${g.desc}</p><p class="science">${g.science}</p>
+    ${gameCover(k)}<h3>${g.name}</h3><p>${g.desc}</p><p class="science">${g.science}</p>
     <div class="for">${g.for.map(f => `<span>${moodSignal(f)} ${moodLabel(f)}</span>`).join('')}<span>⏱ ${g.time}</span></div></div>`).join('')}</div>
   <p class="science" style="margin-top:24px;max-width:80ch">Estos juegos son herramientas de regulación, no terapia. La idea es simple: cortar el impulso, bajar la activación y volver al gráfico con la cabeza fría. Si la ansiedad es frecuente o intensa, habla con un profesional.</p>`;
 }
