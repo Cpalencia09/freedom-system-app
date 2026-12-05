@@ -337,17 +337,20 @@ function inicio() {
 function rankBadge(level){
   return `<span class="rank-badge" style="--metal:${level.color}" aria-hidden="true"><i>${level.mark}</i></span>`;
 }
+function rankStreak(days){
+  return `${days} ${days===1?'día':'días'} de racha`;
+}
 function rankCard(){
   const profile=store.d.rankProfile,p=Rank.progress(store.d);
   return `<section class="card rank-home"><div>${rankBadge(p?.level||Rank.levels[0])}<div><h2 class="h2">${p?esc(profile.name)+' · '+p.level.name:'Tu rango'}</h2>
-    <p>${p?`${p.score} puntos · ${p.streak} días de racha`:'Crea tu perfil para empezar a sumar puntos.'}</p></div></div>
+    <p>${p?`${p.score} puntos · ${rankStreak(p.streak)}`:'Crea tu perfil para empezar a sumar puntos.'}</p></div></div>
     <a class="btn ghost" href="#rango">${p?'Ver progreso':'Crear perfil'}</a></section>`;
 }
 function rango(){
   const profile=store.d.rankProfile,p=Rank.progress(store.d);
   const breakdown=p?`<dl class="rank-breakdown">${[['Días activos','visits'],['Constancia','consistency'],['Pausas en juegos','games'],['Diario','journal'],['Bono positivo','positive']].map(([label,key])=>`<div><dt>${label}</dt><dd>+${p.breakdown[key]}</dd></div>`).join('')}</dl>`:'';
   return `<div class="head"><div><p class="eyebrow">Freedom System</p><h1 class="h1">Mi rango</h1><p class="lead">Clasificación personal · guardada en este navegador</p></div><a class="btn ghost" href="#inicio">Volver a Inicio</a></div>
-  <div class="gym-home">${p?`<section class="card rank-profile" style="--metal:${p.level.color}">${rankBadge(p.level)}<div><p class="eyebrow">${esc(profile.name)}</p><h2>${p.level.name}</h2><p><b>${p.score} puntos</b> · ${p.streak} días de racha</p>
+  <div class="gym-home">${p?`<section class="card rank-profile" style="--metal:${p.level.color}">${rankBadge(p.level)}<div><p class="eyebrow">${esc(profile.name)}</p><h2>${p.level.name}</h2><p><b>${p.score} puntos</b> · ${rankStreak(p.streak)}</p>
     ${p.next?`<progress value="${p.score-p.level.min}" max="${p.next.min-p.level.min}" aria-label="Progreso al rango ${p.next.name}"></progress><p>Te faltan ${p.next.min-p.score} puntos para ${p.next.name}.</p>`:'<p>Alcanzaste el rango más alto.</p>'}</div>${breakdown}</section>`:
   `<form id="rank-signup" class="card gym-home-card"><h2 class="h2">Crea tu perfil local</h2><label class="f"><span>Nombre o apodo</span><input name="name" maxlength="32" required autocomplete="nickname"></label><div><button class="btn">Activar mi progreso</button></div><p id="rank-error" role="alert"></p></form>`}
   <section class="card gym-home-card"><h2 class="h2">Rangos</h2><div class="rank-levels">${Rank.levels.map((level,i)=>`<div class="rank-tier ${p?.index===i?'rank-current':''}" style="--metal:${level.color}">${rankBadge(level)}<strong>${level.name}</strong><small>${level.min} pts${p?.index===i?' · Tu rango':''}</small></div>`).join('')}</div></section>
