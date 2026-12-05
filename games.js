@@ -4,6 +4,27 @@
    ===================================================================== */
 'use strict';
 
+function zenMeter(root, theme) {
+  root.classList.add('has-zen-meter');
+  root.insertAdjacentHTML('afterbegin', `<div class="zen-meter"><div class="round-hud hud-${theme}">
+    <div class="round-hud-copy"><span data-meter-title></span><b><span data-meter-points>0</span> <small>PTS</small></b></div>
+    <div class="round-hud-foot"><progress value="0" max="1" aria-label="Progreso del objetivo"></progress><span data-meter-detail></span></div>
+  </div><div data-meter-reward role="status"></div></div>`);
+  const meter=root.querySelector('.zen-meter'), points=meter.querySelector('[data-meter-points]'), progress=meter.querySelector('progress');
+  const title=meter.querySelector('[data-meter-title]'), detail=meter.querySelector('[data-meter-detail]'), reward=meter.querySelector('[data-meter-reward]');
+  return {
+    update(score, goal, current, max, caption='') {
+      points.textContent=score;title.textContent=goal;progress.max=max;progress.value=current;detail.textContent=caption;
+    },
+    celebrate(message, gained) {
+      reward.innerHTML='<div class="round-reward"><span aria-hidden="true">✦</span><b></b><strong></strong></div>';
+      reward.querySelector('b').textContent=message;reward.querySelector('strong').textContent='+'+gained+' pts';
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)points.animate?.([{scale:1.25},{scale:1}],220);
+    },
+    clear(){reward.textContent='';},
+  };
+}
+
 const GAMES = {
 /* ---------------------------------------------------------------------
    1 · RESPIRACIÓN RESONANTE
@@ -19,13 +40,16 @@ breath: {
       box:  { n: 'Caja 4·4·4·4',    steps: [['Inhala', 4, 1.9], ['Sostén', 4, 1.9], ['Exhala', 4, 1], ['Sostén', 4, 1]] },
       sigh: { n: 'Suspiro doble',   steps: [['Inhala', 2.5, 1.6], ['Un poco más', 1.2, 2], ['Exhala lento', 6, 1]] },
     };
-    let mode = 'res', mins = 3, running = false, timer, endAt, step = 0, cycles = 0;
+    let mode = 'res', mins = 3, running = false, endAt, step = 0, cycles = 0, remaining = 180000, score = 0;
     root.innerHTML = `<div class="breath">
       <div class="seg" id="b-mode">${Object.entries(MODES).map(([k, m]) => `<button data-k="${k}" class="${k === mode ? 'on' : ''}">${m.n}</button>`).join('')}</div>
       <div class="orb-wrap"><div class="orb-ring"></div><div class="orb-ring r2"></div><div class="orb-ring r3"></div><div class="orb" id="orb"></div></div>
       <div><div class="breath-label" id="b-label">Ponte cómodo</div><div class="breath-count" id="b-count">PULSA EMPEZAR</div></div>
       <div class="quick"><div class="seg" id="b-min">${[1, 3, 5].map(m => `<button data-k="${m}" class="${m === mins ? 'on' : ''}">${m} min</button>`).join('')}</div>
-      <button class="btn" id="b-go">Empezar</button></div></div>`;
+      <button class="btn" id="b-go">Empezar</button><button class="btn sm ghost" id="b-reset">Reiniciar</button></div></div>`;
+    const hud=zenMeter(root,'breath');
+    const duration=()=>mins*60000;
+    function show(left=remaining){hud.update(score,'Completa tu práctica',duration()-left,duration(),fmt(left/1000)+' restantes');}
     const orb = root.querySelector('#orb'), label = root.querySelector('#b-label'), count = root.querySelector('#b-count'), go = root.querySelector('#b-go');
     const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     let stepTimer, countTimer;
@@ -41,20 +65,28 @@ breath: {
       }, st[1] * 1000);
     }
     function finish() {
-      stop(); label.textContent = 'Bien hecho'; count.textContent = `${cycles} CICLOS · VUELVE CUANDO QUIERAS`; Sound.chime(523.25);
+      stop(); remaining=0;score+=100;show();hud.celebrate('Práctica completada',100);
+      label.textContent = 'Bien hecho'; count.textContent = `${cycles} CICLOS · VUELVE CUANDO QUIERAS`; Sound.chime(523.25);
       orb.style.setProperty('--dur', '2s'); orb.style.transform = 'scale(1.3)';
     }
     function stop() { running = false; clearTimeout(stepTimer); clearInterval(countTimer); go.textContent = 'Empezar'; }
     function start() {
-      running = true; step = 0; cycles = 0; endAt = Date.now() + mins * 60000; go.textContent = 'Pausar';
-      countTimer = setInterval(() => { const left = Math.max(0, (endAt - Date.now()) / 1000); count.textContent = fmt(left) + ' RESTANTES'; meta(`${cycles} ciclos`); }, 250);
+      if(!remaining){remaining=duration();step=0;cycles=0;hud.clear();}
+      running = true; endAt = Date.now() + remaining; go.textContent = 'Pausar';
+      countTimer = setInterval(() => { const left = Math.max(0,endAt-Date.now()); if(!left){finish();return;} count.textContent = fmt(left/1000) + ' RESTANTES'; meta(`${cycles} ciclos`);show(left); }, 250);
       runStep();
     }
-    go.onclick = () => (running ? (stop(), label.textContent = 'En pausa', orb.style.transform = 'scale(1)') : start());
-    root.querySelector('#b-mode').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.k; root.querySelectorAll('#b-mode button').forEach(x => x.classList.toggle('on', x === b)); if (running) { stop(); start(); } };
-    root.querySelector('#b-min').onclick = e => { const b = e.target.closest('button'); if (!b) return; mins = +b.dataset.k; root.querySelectorAll('#b-min button').forEach(x => x.classList.toggle('on', x === b)); };
+    function pause(){remaining=Math.max(1,endAt-Date.now());stop();go.textContent='Continuar';label.textContent='En pausa';orb.style.transform='scale(1)';show();}
+    function reset(){stop();remaining=duration();step=0;cycles=0;hud.clear();label.textContent='Ponte cómodo';count.textContent='PULSA EMPEZAR';orb.style.transform='scale(1)';show();}
+    go.onclick = () => (running ? pause() : start());
+    root.querySelector('#b-reset').onclick=()=>{score=0;reset();};
+    root.querySelector('#b-mode').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.k; root.querySelectorAll('#b-mode button').forEach(x => x.classList.toggle('on', x === b)); reset(); };
+    root.querySelector('#b-min').onclick = e => { const b = e.target.closest('button'); if (!b) return; mins = +b.dataset.k; root.querySelectorAll('#b-min button').forEach(x => x.classList.toggle('on', x === b)); reset(); };
+    const visibility=()=>{if(document.hidden&&running)pause();};
+    document.addEventListener('visibilitychange',visibility);
+    show();
     meta('');
-    return stop;
+    return ()=>{stop();document.removeEventListener('visibilitychange',visibility);};
   },
 },
 
@@ -68,24 +100,29 @@ bubbles: {
   science: 'Una descarga física breve y concreta corta el impulso de «recuperar» al instante. Es un ritual para soltar, no una solución mágica.',
   start(root, meta) {
     const cols = innerWidth < 600 ? 7 : 10, rows = innerWidth < 600 ? 9 : 7;
-    let popped = 0, sheets = 0, down = false;
+    let popped = 0, sheets = 0, down = false, onSheet=0, score=0, timer;
     root.innerHTML = `<div style="display:grid;gap:14px;justify-items:center"><div class="wrap-grid" id="wg" style="--cols:${cols}"></div><p class="mut mono" style="font-size:12px">Mantén pulsado y arrastra para reventar varias seguidas</p></div>`;
     const wg = root.querySelector('#wg');
+    const hud=zenMeter(root,'bubbles');
+    const show=()=>hud.update(score,`Hoja ${sheets+1}`,onSheet,cols*rows,`${onSheet} de ${cols*rows} burbujas`);
     function sheet() {
+      onSheet=0;hud.clear();show();
       wg.innerHTML = Array.from({ length: cols * rows }, () => '<button class="bub" aria-label="Burbuja"></button>').join('');
-      wg.animate([{ opacity: 0, transform: 'translateY(30px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)wg.animate([{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
     function pop(b) {
       if (!b || !b.classList.contains('bub') || b.classList.contains('pop')) return;
-      b.classList.add('pop'); popped++; Sound.pop(); navigator.vibrate?.(8);
+      b.classList.add('pop'); popped++;onSheet++;score+=5;Sound.pop();navigator.vibrate?.(8);
       meta(`${popped} reventadas · hoja ${sheets + 1}`);
-      if (!wg.querySelector('.bub:not(.pop)')) { sheets++; Sound.chime(659.25); setTimeout(sheet, 500); }
+      if(onSheet===cols*rows){score+=50;show();hud.celebrate('Hoja completada',50);sheets++;Sound.chime(659.25);timer=setTimeout(sheet,1400);}
+      else show();
     }
     wg.addEventListener('pointerdown', e => { down = true; pop(e.target.closest('.bub')); });
     wg.addEventListener('pointermove', e => { if (down) pop(document.elementFromPoint(e.clientX, e.clientY)?.closest('.bub')); });
-    const up = () => (down = false); addEventListener('pointerup', up);
+    wg.addEventListener('click',e=>{if(e.detail===0)pop(e.target.closest('.bub'));});
+    const up = () => (down = false); addEventListener('pointerup', up);addEventListener('pointercancel', up);
     sheet(); meta('0 reventadas');
-    return () => removeEventListener('pointerup', up);
+    return ()=>{clearTimeout(timer);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);};
   },
 },
 
@@ -103,10 +140,26 @@ zen: {
       <div class="quick"><div class="seg" id="z-tool"><button data-k="rake" class="on">🪮 Rastrillo</button><button data-k="stone">🪨 Piedra</button></div>
       <button class="btn sm ghost" id="z-clear">Alisar arena</button></div></div>`;
     const cv = root.querySelector('#zc'), cx = cv.getContext('2d');
+    const hud=zenMeter(root,'garden');
     const DPR = Math.min(devicePixelRatio || 1, 2);
-    const W = Math.min(innerWidth - 40, 980), H = Math.min(innerHeight - 220, 600);
+    const W = Math.max(200,Math.min(innerWidth - 40, 980)), H = Math.max(180,Math.min(innerHeight - 330, 520));
     cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cx.scale(DPR, DPR);
-    let tool = 'rake', last = null, strokes = 0, stones = [];
+    let tool = 'rake', last = null, strokes = 0, stones = [], score=0, goal=0, distance=0;
+    const tasks=[
+      ['Dibuja tres surcos',()=>strokes,3],
+      ['Coloca dos piedras',()=>stones.length,2],
+    ];
+    function show(){
+      const task=tasks[goal];
+      hud.update(score,task?task[0]:'Jardín completo',task?task[1]():2,task?task[2]:2,`${strokes} surcos · ${stones.length} piedras`);
+    }
+    function update(){
+      while(tasks[goal]&&tasks[goal][1]()>=tasks[goal][2]){
+        const title=goal===0?'Surcos completados':'Jardín completado';
+        score+=100;goal++;hud.celebrate(title,100);
+      }
+      show();
+    }
     // textura de arena
     const sand = document.createElement('canvas'); sand.width = W; sand.height = H;
     const sx = sand.getContext('2d');
@@ -146,28 +199,30 @@ zen: {
     }
     function render() { cx.drawImage(sand, 0, 0); drawStones(); }
     paintSand(); render();
-    const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]; };
     let path = [];
     cv.addEventListener('pointerdown', e => {
       cv.setPointerCapture(e.pointerId);
       const p = pos(e);
-      if (tool === 'stone') { stone(p[0], p[1], 16 + Math.random() * 18); render(); Sound.tick(220); return; }
-      last = p; path = [p];
+      if (tool === 'stone') { stone(p[0], p[1], 16 + Math.random() * 18); render(); update();Sound.tick(220); return; }
+      last = p; path = [p];distance=0;
     });
     cv.addEventListener('pointermove', e => {
       if (!last || tool !== 'rake') return;
       const p = pos(e), dist = Math.hypot(p[0] - last[0], p[1] - last[1]);
       if (dist < 4) return;
+      distance+=dist;
       // ir despacio: si el trazo es rápido, el surco sale débil
       const speed = Math.max(.4, Math.min(1, 30 / dist));
       path.push(p); if (path.length > 3) path.shift();
       sx.globalCompositeOperation = 'source-over';
       groove(sx, path, 5, speed); render(); last = p;
     });
-    const end = () => { if (last) { strokes++; meta(`${strokes} surcos · ${stones.length} piedras`); } last = null; };
+    const end = () => { if(last&&distance>=20){strokes++;update();meta(`${strokes} surcos · ${stones.length} piedras`);}last=null; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     root.querySelector('#z-tool').onclick = e => { const b = e.target.closest('button'); if (!b) return; tool = b.dataset.k; root.querySelectorAll('#z-tool button').forEach(x => x.classList.toggle('on', x === b)); };
-    root.querySelector('#z-clear').onclick = () => { stones = []; strokes = 0; paintSand(); cv.animate([{ filter: 'blur(6px)', opacity: .4 }, { filter: 'none', opacity: 1 }], 700); render(); meta(''); Sound.swell(false, 1.2); };
+    root.querySelector('#z-clear').onclick = () => { stones=[];strokes=0;goal=0;score=0;last=null;hud.clear();show();paintSand();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)cv.animate([{opacity:.5},{opacity:1}],400);render();meta('');Sound.swell(false,1.2); };
+    show();
     meta('Arrastra despacio');
   },
 },
@@ -184,7 +239,7 @@ flow: {
     const C = 10, R = 20;
     const SHAPES = [[[1, 1, 1, 1]], [[1, 1], [1, 1]], [[0, 1, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 1]], [[0, 0, 1], [1, 1, 1]], [[0, 1, 1], [1, 1, 0]], [[1, 1, 0], [0, 1, 1]]];
     const COL = ['#00ff41', '#3d8bff', '#22d3ee', '#7dffa0', '#b06bff', '#ffd23d', '#ff4fd8'];
-    const cell = Math.floor(Math.min((innerHeight - 260) / R, (innerWidth - 60) / (C + 5), 30));
+    const cell = Math.max(12,Math.floor(Math.min((innerHeight - 325) / R, (innerWidth - 60) / (C + 5), 30)));
     root.innerHTML = `<div style="display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap;justify-content:center">
       <canvas id="fc"></canvas><div style="display:grid;gap:14px;min-width:120px">
       <div class="card kpi" style="padding:14px"><label>Líneas</label><span class="v" id="f-lines">0</span></div>
@@ -192,6 +247,9 @@ flow: {
       <p class="mut" style="font-size:12px;max-width:150px">← → mover · ↑ girar · ↓ bajar · espacio soltar</p></div></div>
       <div class="pad"><button data-k="L">◀</button><button data-k="U">⟳</button><button data-k="D">▼</button><button data-k="R">▶</button><button data-k="S">⤓</button></div>`;
     const cv = root.querySelector('#fc'), cx = cv.getContext('2d'), nv = root.querySelector('#fn'), nx = nv.getContext('2d');
+    const hud=zenMeter(root,'flow');
+    let score=0, clearedGoal=0;
+    const show=()=>hud.update(score,`Objetivo ${clearedGoal+1} · limpia 5 líneas`,lines-clearedGoal*5,5,`${lines} líneas`);
     const DPR = Math.min(devicePixelRatio || 1, 2);
     cv.width = C * cell * DPR; cv.height = R * cell * DPR; cv.style.width = C * cell + 'px'; cv.style.height = R * cell + 'px'; cx.scale(DPR, DPR);
     nv.width = 4 * cell * DPR; nv.height = 3 * cell * DPR; nv.style.width = 4 * cell + 'px'; nv.style.height = 3 * cell + 'px'; nx.scale(DPR, DPR);
@@ -235,7 +293,15 @@ flow: {
         clearing.t += dt / (clearing.reset ? 900 : 320);
         if (clearing.t >= 1) {
           if (clearing.reset) { board = board.map(() => Array(C).fill(0)); meta('Tablero lleno · respira, empezamos limpio'); }
-          else { board = board.filter((_, i) => !clearing.rows.includes(i)); while (board.length < R) board.unshift(Array(C).fill(0)); lines += clearing.rows.length; root.querySelector('#f-lines').textContent = lines; meta(`${lines} líneas`); }
+          else {
+            board=board.filter((_, i)=>!clearing.rows.includes(i));while(board.length<R)board.unshift(Array(C).fill(0));
+            const count=clearing.rows.length;
+            lines+=count;let earned=count*100+Math.max(0,count-1)*50;
+            const newGoal=Math.floor(lines/5), reached=newGoal>clearedGoal;
+            if(reached){earned+=(newGoal-clearedGoal)*200;clearedGoal=newGoal;}
+            score+=earned;show();hud.celebrate(reached?'Objetivo de líneas cumplido':count>1?`Combo de ${count} líneas`:'Línea liberada',earned);
+            root.querySelector('#f-lines').textContent=lines;meta(`${lines} líneas`);
+          }
           clearing = null; spawn();
         }
       } else {
@@ -254,7 +320,7 @@ flow: {
     let sx0, sy0; cv.addEventListener('pointerdown', e => { sx0 = e.clientX; sy0 = e.clientY; });
     cv.addEventListener('pointerup', e => { const dx = e.clientX - sx0, dy = e.clientY - sy0;
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) turn(); else if (Math.abs(dx) > Math.abs(dy)) { const n = Math.round(dx / cell); for (let i = 0; i < Math.abs(n); i++) move(Math.sign(n), 0); } else if (dy > 40) hard(); });
-    spawn(); meta('0 líneas'); raf = requestAnimationFrame(loop);
+    spawn();show();meta('0 líneas');raf=requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); removeEventListener('keydown', key); };
   },
 },
@@ -269,9 +335,11 @@ gems: {
   science: 'Los juegos casuales de combinar piezas se asocian con mejor ánimo y menos estrés, según una revisión sistemática de 2020 y estudios con medición de variabilidad cardíaca.',
   start(root, meta) {
     const N = 8, T = 6, COLS = ['#00ff41', '#3d8bff', '#ff4fd8', '#ffd23d', '#22d3ee', '#b06bff'];
-    let g = [], sel = null, score = 0, busy = false;
+    let g = [], sel = null, score = 0, busy = false, groups=0, closed=false;
     root.innerHTML = `<div style="display:grid;gap:14px;justify-items:center"><div class="gem-board" id="gb"></div><button class="btn sm ghost" id="g-hint">💡 Pista</button></div>`;
     const gb = root.querySelector('#gb');
+    const hud=zenMeter(root,'gems');
+    const show=()=>hud.update(score,`Objetivo ${Math.floor(groups/5)+1} · completa 5 combinaciones`,groups%5,5,`${groups} combinaciones`);
     const rnd = () => Math.floor(Math.random() * T);
     function fill() {
       g = Array.from({ length: N }, () => Array(N).fill(0));
@@ -304,8 +372,14 @@ gems: {
       while ((m = matches()).size) {
         combo++;
         m.forEach(i => gb.children[i]?.classList.add('clear'));
-        Sound.chime(440 + combo * 70); score += m.size * 10 * combo; meta(`${score} puntos${combo > 1 ? ' · combo ×' + combo : ''}`);
+        groups++;
+        const milestone=groups%5===0;
+        const earned=m.size*10*combo+(milestone?100:0);
+        Sound.chime(440+combo*70);score+=earned;show();
+        hud.celebrate(milestone?'Objetivo de gemas cumplido':combo>1?`Combo ×${combo}`:'Combinación',earned);
+        meta(`${score} puntos${combo > 1 ? ' · combo ×' + combo : ''}`);
         await wait(260);
+        if(closed)return;
         m.forEach(i => (g[Math.floor(i / N)][i % N] = -1));
         const dropRows = {};
         for (let c = 0; c < N; c++) {
@@ -314,14 +388,14 @@ gems: {
           for (let r = N - 1, k = 0; r >= 0; r--, k++) g[r][c] = k < col.length ? col[k] : rnd();
           if (missing) { let lowest = -1; for (let r = 0; r < N; r++) if (m.has(r * N + c)) lowest = r; dropRows[c] = lowest; }
         }
-        render(new Set(), dropRows); await wait(330);
+        render(new Set(), dropRows); await wait(330);if(closed)return;
       }
-      if (!findMove()) { meta('Sin movimientos · barajando'); await wait(500); fill(); render(); }
+      if (!findMove()) { meta('Sin movimientos · barajando'); await wait(500); if(closed)return;fill();render(); }
     }
     async function trySwap(a, b) {
       busy = true; swap(a, b); render();
       if (matches().size) await resolve();
-      else { Sound.tick(200); await wait(180); swap(a, b); render(); }
+      else { Sound.tick(200); await wait(180); if(closed)return;swap(a, b);render(); }
       busy = false;
     }
     gb.addEventListener('click', e => {
@@ -344,8 +418,8 @@ gems: {
       sel = null; trySwap(s.p, q);
     }
     root.querySelector('#g-hint').onclick = () => { const mv = findMove(); if (!mv) return; mv.forEach(([r, c]) => gb.children[r * N + c].animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 500, iterations: 2 })); };
-    fill(); render(); meta('0 puntos');
-    return () => removeEventListener('pointerup', up);
+    fill();render();show();meta('0 puntos');
+    return ()=>{closed=true;removeEventListener('pointerup',up);};
   },
 },
 };
