@@ -336,8 +336,10 @@ gems: {
   start(root, meta) {
     const N = 8, T = 6, COLS = ['#00ff41', '#3d8bff', '#ff4fd8', '#ffd23d', '#22d3ee', '#b06bff'];
     let g = [], sel = null, score = 0, busy = false, groups=0, closed=false;
-    root.innerHTML = `<div style="display:grid;gap:14px;justify-items:center"><div class="gem-board" id="gb"></div><button class="btn sm ghost" id="g-hint">💡 Pista</button></div>`;
+    root.innerHTML = `<div class="gem-game"><div class="gem-stage"><div class="gem-board" id="gb"></div><div class="gem-effects" aria-hidden="true"></div></div><button class="btn sm ghost" id="g-hint">💡 Pista</button></div>`;
     const gb = root.querySelector('#gb');
+    const effects = root.querySelector('.gem-effects');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const hud=zenMeter(root,'gems');
     const show=()=>hud.update(score,`Objetivo ${Math.floor(groups/5)+1} · completa 5 combinaciones`,groups%5,5,`${groups} combinaciones`);
     const rnd = () => Math.floor(Math.random() * T);
@@ -349,8 +351,39 @@ gems: {
       }
       if (!findMove()) fill();
     }
-    function render(dropCols = new Set(), dropRows = {}) {
-      gb.innerHTML = g.map((row, r) => row.map((v, c) => `<button class="gem t${v} ${sel && sel[0] === r && sel[1] === c ? 'sel' : ''} ${dropRows[c] != null && r <= dropRows[c] ? 'drop' : ''}" data-r="${r}" data-c="${c}" style="--c:${COLS[v]};animation-delay:${(dropRows[c] - r) * 25}ms" aria-label="gema"><i></i></button>`).join('')).join('');
+    function render(falls = {}) {
+      const cellSize = (gb.clientWidth - 24 - (N-1)*5)/N + 5;
+      gb.innerHTML = g.map((row, r) => row.map((v, c) => {
+        const fall = falls[r*N+c] || 0;
+        return `<button class="gem t${v} ${sel && sel[0] === r && sel[1] === c ? 'sel' : ''} ${fall && !reduced.matches ? 'cascade' : ''}" data-r="${r}" data-c="${c}" style="--c:${COLS[v]};--fall:${Math.min(fall,4)*Math.max(0,cellSize)}px;--delay:${(N-1-r)*12 + c*5}ms" aria-label="Gema, fila ${r+1}, columna ${c+1}"><i></i></button>`;
+      }).join('')).join('');
+    }
+    function matchEffects(cells, earned, combo) {
+      const rect=effects.getBoundingClientRect();
+      const fragment=document.createDocumentFragment();
+      const centers=[];
+      cells.forEach(i=>{
+        const button=gb.children[i];
+        if(!button)return;
+        button.classList.add(reduced.matches?'match-static':'match-hit');
+        if(reduced.matches||centers.length>=14)return;
+        const box=button.getBoundingClientRect(), x=box.left+box.width/2-rect.left, y=box.top+box.height/2-rect.top;
+        centers.push([x,y]);
+        const burst=document.createElement('div');
+        burst.className='gem-burst';
+        burst.style.cssText=`left:${x}px;top:${y}px;--spark:${COLS[g[Math.floor(i/N)][i%N]]}`;
+        burst.innerHTML='<b></b>'+Array.from({length:7},(_,n)=>`<i style="--angle:${n*360/7+i*13}deg;--reach:${16+(n%3)*8}px;--delay:${n%3*17}ms"></i>`).join('');
+        fragment.append(burst);
+      });
+      if(centers.length){
+        const [sumX,sumY]=centers.reduce(([x,y],[a,b])=>[x+a,y+b],[0,0]);
+        const points=document.createElement('strong');
+        points.className='gem-float-score';
+        points.style.left=sumX/centers.length+'px';points.style.top=sumY/centers.length+'px';
+        points.textContent=combo>1?`+${earned} · ×${combo}`:`+${earned}`;
+        fragment.append(points);
+      }
+      effects.replaceChildren(fragment);
     }
     function matches() {
       const m = new Set();
@@ -371,24 +404,28 @@ gems: {
       let combo = 0, m;
       while ((m = matches()).size) {
         combo++;
-        m.forEach(i => gb.children[i]?.classList.add('clear'));
         groups++;
         const milestone=groups%5===0;
         const earned=m.size*10*combo+(milestone?100:0);
+        matchEffects(m,earned,combo);
         Sound.chime(440+combo*70);score+=earned;show();
         hud.celebrate(milestone?'Objetivo de gemas cumplido':combo>1?`Combo ×${combo}`:'Combinación',earned);
         meta(`${score} puntos${combo > 1 ? ' · combo ×' + combo : ''}`);
-        await wait(260);
+        await wait(reduced.matches?120:345);
         if(closed)return;
         m.forEach(i => (g[Math.floor(i / N)][i % N] = -1));
-        const dropRows = {};
+        const falls = {};
         for (let c = 0; c < N; c++) {
-          const col = []; for (let r = N - 1; r >= 0; r--) if (g[r][c] >= 0) col.push(g[r][c]);
+          const col = []; for (let r = N - 1; r >= 0; r--) if (g[r][c] >= 0) col.push({ value:g[r][c], row:r });
           const missing = N - col.length;
-          for (let r = N - 1, k = 0; r >= 0; r--, k++) g[r][c] = k < col.length ? col[k] : rnd();
-          if (missing) { let lowest = -1; for (let r = 0; r < N; r++) if (m.has(r * N + c)) lowest = r; dropRows[c] = lowest; }
+          for (let r = N - 1, k = 0; r >= 0; r--, k++){
+            const cell=col[k];
+            g[r][c]=cell?cell.value:rnd();
+            const distance=cell?r-cell.row:missing;
+            if(distance)falls[r*N+c]=distance;
+          }
         }
-        render(new Set(), dropRows); await wait(330);if(closed)return;
+        render(falls); await wait(reduced.matches?0:500);if(closed)return;
       }
       if (!findMove()) { meta('Sin movimientos · barajando'); await wait(500); if(closed)return;fill();render(); }
     }
@@ -417,7 +454,9 @@ gems: {
       if (q[0] < 0 || q[1] < 0 || q[0] >= N || q[1] >= N) return;
       sel = null; trySwap(s.p, q);
     }
-    root.querySelector('#g-hint').onclick = () => { const mv = findMove(); if (!mv) return; mv.forEach(([r, c]) => gb.children[r * N + c].animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 500, iterations: 2 })); };
+    root.querySelector('#g-hint').onclick = () => { if(busy)return;const mv = findMove(); if (!mv) return; mv.forEach(([r, c]) => {
+      const gem=gb.children[r*N+c];gem.classList.add('gem-hint');if(!reduced.matches)gem.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 500, iterations: 2 });
+    }); };
     fill();render();show();meta('0 puntos');
     return ()=>{closed=true;removeEventListener('pointerup',up);};
   },
